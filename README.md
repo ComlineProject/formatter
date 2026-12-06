@@ -1,0 +1,25 @@
+# Comline Formatter
+
+Formats Comline schemas (`.ids`) and package configs (`.idp`).
+
+Early work: so far it parses a file with core's grammars into a lossless
+token stream. Layout and printing come next.
+
+- [docs/design.md](docs/design.md): how it works, what can be configured,
+  rule priority, style editions
+- [docs/plan.md](docs/plan.md): milestones and open questions
+
+```sh
+cargo test
+cargo run --example dump -- path/to/file.ids   # tokens and the trivia between them
+```
+
+`tests/corpus/` holds real `.ids`/`.idp` files copied from core, the CLI
+and the VS Code extension. Each file's name says where it came from.
+
+To build against a local `core` checkout, uncomment the `[patch]` at the
+end of `Cargo.toml`.
+
+## License
+
+GPL-3.0-only, like the rest of the Comline toolchain.

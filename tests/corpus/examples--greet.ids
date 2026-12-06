@@ -1,0 +1,9 @@
+const SOMETHING: string = "test"
+
+enum Motion {
+    Wave
+    Turn
+}
+
+struct Greet {
+}

@@ -1,0 +1,30 @@
+[package]
+name = "comline-formatter"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "Formatter for Comline schemas (.ids) and package configs (.idp)"
+repository = "https://github.com/ComlineProject/formatter"
+
+[lib]
+name = "comline_formatter"
+path = "src/lib.rs"
+
+[dependencies]
+# The grammars: `.ids` and `.idp` parse with core's own tree-sitter languages,
+# so the formatter never disagrees with the compiler about what a file says.
+# By git rev, like the rest of the tree. Local iteration: uncomment the
+# `[patch]` below onto a sibling `core` checkout.
+comline-core = { git = "https://github.com/ComlineProject/core", rev = "f442f2acf5658064e5cbe441d7dbbeefd2c0b831" }
+# The raw tree-sitter tree (`rust_sitter::tree_sitter`), comments and all:
+# core's typed AST drops them.
+rust-sitter = "0.4.5"
+
+[dev-dependencies]
+pretty_assertions = "1.4.0"
+
+# Local iteration against a sibling `core` checkout — uncomment to build
+# `comline-core` from the working tree instead of the pinned git rev.
+# Re-comment before pushing; CI has no sibling checkout.
+# [patch."https://github.com/ComlineProject/core"]
+# comline-core = { path = "../core/core" }

@@ -1,0 +1,13 @@
+enum State {
+    Fresh
+    Rotten
+}
+
+struct NotEdibleError {
+    message: string
+}
+
+struct Food {
+    state: State
+    name: string
+}

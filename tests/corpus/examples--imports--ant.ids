@@ -1,0 +1,13 @@
+enum Mood {
+    Happy
+    Hungry
+}
+
+struct CantCarryError {
+    message: string
+}
+
+struct Ant {
+    mood: Mood
+    name: string
+}
