@@ -46,6 +46,8 @@ pub struct Settings {
     /// The most blank lines kept in a row. More are collapsed to this many.
     pub max_blank_lines: usize,
     pub empty_blocks: EmptyBlocks,
+    /// Spaces before and after named slots, over the style's.
+    pub rules: Vec<crate::rules::SpaceRule>,
 }
 
 impl Default for Settings {
@@ -57,6 +59,7 @@ impl Default for Settings {
             newline: Newline::Lf,
             max_blank_lines: 1,
             empty_blocks: EmptyBlocks::Closed,
+            rules: vec![],
         }
     }
 }

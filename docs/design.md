@@ -105,8 +105,9 @@ Rules collide in two different ways, and each needs its own mechanism.
 The higher layer wins (edition defaults, base preset, option presets, the
 config's own rules, the command line; see
 [config.md](config.md#layers)). Inside one layer, the more specific
-selector wins, and then the later one. This is CSS's cascade, and it is
-predictable.
+selector wins. Two equally specific rules that disagree are an error naming
+both, so a rule means the same wherever it's written. This is CSS's
+cascade without its "later wins", and it is predictable.
 
 **Rules about different things can't all hold**, for example alignment
 against max width. These rules sit in tiers. A lower tier gives way to a

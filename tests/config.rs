@@ -56,6 +56,7 @@ fn both_formats_read_to_the_same_configuration() {
             newline: Newline::Crlf,
             max_blank_lines: 2,
             empty_blocks: EmptyBlocks::Open,
+            rules: vec![],
         }
     );
 }

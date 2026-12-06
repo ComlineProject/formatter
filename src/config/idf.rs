@@ -10,13 +10,18 @@
 //! style_edition = 1
 //! indent = tabs
 //! max_width = 120
+//!
+//! rules = {
+//!     struct::name = { space_before = 3 }
+//!     annotation::eq = { space_before = 0 space_after = 0 }
+//! }
 //! ```
 
 use std::path::Path;
 
 use comline_core::package::config::idl::grammar::{self, BooleanLiteral, Value as IdpValue};
 
-use super::{ConfigError, Entry, Value};
+use super::{ConfigError, Entry, RuleEntry, Value};
 use crate::syntax::{self, Language, SyntaxError};
 
 const HEADER: &str = "congregation format\n";
@@ -32,23 +37,48 @@ pub fn entries(path: &Path, source: &str) -> Result<Vec<Entry>, ConfigError> {
     let congregation = grammar::parse(&text)
         .map_err(|_| ConfigError::new(path, source, None, "this isn't `key = value` lines"))?;
 
-    Ok(congregation
+    congregation
         .assignments
         .iter()
-        .map(|assignment| Entry {
-            key: assignment.value.key.text(),
-            value: match &assignment.value.value {
-                IdpValue::Identifier(id) => Value::Name(id.value.clone()),
-                IdpValue::String(s) => Value::Name(unquote(&s.value)),
-                IdpValue::Number(n) => n.value.parse().map_or(Value::Other("a number too large"), Value::Integer),
-                IdpValue::Boolean(b) => Value::Bool(matches!(b, BooleanLiteral::True)),
-                IdpValue::List(_) => Value::Other("a list"),
-                IdpValue::Dictionary(_) => Value::Other("a dictionary"),
-                IdpValue::Variable(_) | IdpValue::Namespaced(_) | IdpValue::Hop(_) => Value::Other("a path"),
-            },
-            span: shift(assignment.span.0)..shift(assignment.span.1),
+        .map(|assignment| {
+            let key = assignment.value.key.text();
+            let value = match (key.as_str(), &assignment.value.value) {
+                ("rules", IdpValue::Dictionary(rules)) => Value::Rules(
+                    rules
+                        .assignments
+                        .iter()
+                        .map(|rule| {
+                            let span = shift(rule.span.0)..shift(rule.span.1);
+                            let IdpValue::Dictionary(settings) = &rule.value.value else {
+                                let message = "a rule is `selector = { space_before = n }`";
+                                return Err(ConfigError::new(path, source, Some(span), message));
+                            };
+                            let settings = settings
+                                .assignments
+                                .iter()
+                                .map(|setting| (setting.value.key.text(), value(&setting.value.value)))
+                                .collect();
+                            Ok(RuleEntry { selector: rule.value.key.text(), settings, span })
+                        })
+                        .collect::<Result<_, _>>()?,
+                ),
+                (_, other) => value(other),
+            };
+            Ok(Entry { key, value, span: shift(assignment.span.0)..shift(assignment.span.1) })
         })
-        .collect())
+        .collect()
+}
+
+fn value(value: &IdpValue) -> Value {
+    match value {
+        IdpValue::Identifier(id) => Value::Name(id.value.clone()),
+        IdpValue::String(s) => Value::Name(unquote(&s.value)),
+        IdpValue::Number(n) => n.value.parse().map_or(Value::Other("a number too large"), Value::Integer),
+        IdpValue::Boolean(b) => Value::Bool(matches!(b, BooleanLiteral::True)),
+        IdpValue::List(_) => Value::Other("a list"),
+        IdpValue::Dictionary(_) => Value::Other("a dictionary"),
+        IdpValue::Variable(_) | IdpValue::Namespaced(_) | IdpValue::Hop(_) => Value::Other("a path"),
+    }
 }
 
 /// A string literal's text: its quotes off, its escapes read.

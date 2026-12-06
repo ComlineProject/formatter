@@ -12,6 +12,7 @@
 use crate::doc::Doc;
 use crate::gap::Gap;
 use crate::layout::{self, Bracket, Sep};
+use crate::rules;
 use crate::settings::Settings;
 use crate::tokens::Tokens;
 
@@ -123,7 +124,11 @@ fn text<'s>(tokens: &Tokens<'s>, index: usize) -> &'s str {
     tokens.text(&tokens.tokens[index].range)
 }
 
-pub fn build(tokens: &Tokens<'_>, settings: &Settings) -> Doc {
+/// Lay `tokens` out; `spaces` are the rules' ([`crate::rules::spaces`]).
+pub fn build(tokens: &Tokens<'_>, settings: &Settings, spaces: &[Option<usize>]) -> Doc {
     let marks = Marks::of(tokens);
-    layout::build(tokens, settings, &marks.open, &marks.close, |next| separator(tokens, settings, &marks, next))
+    layout::build(tokens, settings, &marks.open, &marks.close, |next| {
+        let sep = separator(tokens, settings, &marks, next);
+        rules::apply(sep, spaces[next], text(tokens, next - 1), text(tokens, next))
+    })
 }

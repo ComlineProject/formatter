@@ -14,8 +14,9 @@ use crate::tokens::{lex, Tokens, Trivia};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Violation {
-    /// The input doesn't parse, so there is nothing to hold the output to.
-    Input(SyntaxError),
+    /// The input wasn't formatted (it doesn't parse, or rules disagree),
+    /// so there is nothing to hold the output to.
+    Input(crate::Error),
     /// The output doesn't parse.
     Unparsable(SyntaxError),
     /// The `index`th token differs: its text, kind or place in the tree.
@@ -31,7 +32,10 @@ pub enum Violation {
 pub fn format_checked(source: &str, language: Language, settings: &Settings) -> Result<String, Violation> {
     let once = crate::format(source, language, settings).map_err(Violation::Input)?;
     check(source, &once, language)?;
-    let twice = crate::format(&once, language, settings).map_err(Violation::Unparsable)?;
+    let twice = crate::format(&once, language, settings).map_err(|error| match error {
+        crate::Error::Syntax(error) => Violation::Unparsable(error),
+        other => Violation::Input(other),
+    })?;
     if twice != once {
         return Err(Violation::NotIdempotent { once, twice });
     }
@@ -40,7 +44,7 @@ pub fn format_checked(source: &str, language: Language, settings: &Settings) -> 
 
 /// Whether `output` parses and has `input`'s tokens and comments.
 pub fn check(input: &str, output: &str, language: Language) -> Result<(), Violation> {
-    let before = lex(input, language).map_err(Violation::Input)?;
+    let before = lex(input, language).map_err(|e| Violation::Input(e.into()))?;
     let after = lex(output, language).map_err(Violation::Unparsable)?;
 
     for (index, (a, b)) in before.tokens.iter().zip(&after.tokens).enumerate() {

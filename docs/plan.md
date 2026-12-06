@@ -91,15 +91,16 @@ See [config.md](config.md). Done so far:
 - three preset groups (`indent`, `blank_lines`, `empty_blocks`) and the
   plain settings;
 - `--print-config`, in the `fmt` example;
-- tests that both formats read to the same configuration, and of every error.
+- tests that both formats read to the same configuration, and of every error;
+- granular rules (`space_before`/`space_after` on `kind.slot` selectors),
+  with the grammars' vocabulary, specificity, and a tie that disagrees
+  being an error.
 
 Still to do:
 - Choose the format, and drop the other reader.
 - Base presets (`comline`, `compact`, ...): complete styles written as a
   diff against the default.
-- The role vocabulary (`struct.name`, `field.colon`, ...) mapped onto
-  grammar node kinds, and the spacing rule table with selectors and
-  specificity.
+- Presets made of rules, not only settings.
 - Layout options (brace style, alignment, trailing commas, blank lines),
   each with its fallback order.
 - `--explain`.
@@ -119,11 +120,8 @@ Still to do:
 ## Open questions
 
 - **The config file's format.** Comline syntax (`format.idf`) or KDL
-  (`comline-format.kdl`), prototyped side by side over one `Config` model
+  (`comline-format.kdl`). Both are kept for now, to see many more examples
   before choosing. See [config.md](config.md).
-- **Rule order:** is a tie between equally specific rules an error instead
-  of "later wins"? That would also bring TOML back
-  ([config.md](config.md#making-rule-order-not-matter)).
 - **The `.idp` grammar's docstrings** are plain comments, while `.ids` has
   them as tokens. Should the formatter treat `//!`/`///` in `.idp`
   specially, for example by keeping them glued to the next assignment?

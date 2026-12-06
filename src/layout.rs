@@ -36,6 +36,8 @@ pub enum Sep {
     Break { keep_blank_lines: bool },
     /// The gap as written: inside an f-string, where it's text.
     Verbatim,
+    /// More than one space: what a rule may ask for.
+    Spaces(usize),
 }
 
 /// Lay `tokens` out: `open[i]` and `close[i]` say which tokens open and
@@ -203,6 +205,7 @@ impl Builder<'_, '_> {
         match sep {
             Sep::None | Sep::Verbatim => {}
             Sep::Space => self.push(Doc::text(" ")),
+            Sep::Spaces(n) => self.push(Doc::text(" ".repeat(n))),
             Sep::Line if in_group => self.push(Doc::Line),
             Sep::Line => self.push(Doc::text(" ")),
             Sep::SoftLine if in_group => self.push(Doc::SoftLine),

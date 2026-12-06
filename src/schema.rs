@@ -13,6 +13,7 @@
 
 use crate::doc::Doc;
 use crate::layout::{self, Bracket, Sep};
+use crate::rules;
 use crate::settings::{EmptyBlocks, Settings};
 use crate::tokens::Tokens;
 
@@ -220,7 +221,11 @@ fn starts_with_word(text: &str) -> bool {
     text.chars().next().is_some_and(is_word)
 }
 
-pub fn build(tokens: &Tokens<'_>, settings: &Settings) -> Doc {
+/// Lay `tokens` out; `spaces` are the rules' ([`crate::rules::spaces`]).
+pub fn build(tokens: &Tokens<'_>, settings: &Settings, spaces: &[Option<usize>]) -> Doc {
     let marks = Marks::of(tokens);
-    layout::build(tokens, settings, &marks.open, &marks.close, |next| separator(tokens, settings, &marks, next))
+    layout::build(tokens, settings, &marks.open, &marks.close, |next| {
+        let sep = separator(tokens, settings, &marks, next);
+        rules::apply(sep, spaces[next], text(tokens, next - 1), text(tokens, next))
+    })
 }

@@ -18,6 +18,7 @@ use std::fmt;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
+use crate::rules::{Selector, SpaceRule, MAX_SPACES};
 use crate::settings::{EmptyBlocks, Indent, Newline, Settings};
 
 /// The file names searched for, one per format.
@@ -39,8 +40,19 @@ pub enum Value {
     Name(String),
     Integer(i64),
     Bool(bool),
+    /// The `rules` table: a selector and its settings, each.
+    Rules(Vec<RuleEntry>),
     /// Anything else (a dictionary, a list), named for the error.
     Other(&'static str),
+}
+
+/// One rule as a file writes it: `struct::name = { space_before = 3 }`,
+/// or `struct.name space_before=3`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RuleEntry {
+    pub selector: String,
+    pub settings: Vec<(String, Value)>,
+    pub span: Range<usize>,
 }
 
 impl fmt::Display for Value {
@@ -49,6 +61,7 @@ impl fmt::Display for Value {
             Value::Name(name) => write!(f, "`{name}`"),
             Value::Integer(n) => write!(f, "{n}"),
             Value::Bool(b) => write!(f, "{b}"),
+            Value::Rules(_) => write!(f, "a table of rules"),
             Value::Other(what) => write!(f, "{what}"),
         }
     }
@@ -147,6 +160,21 @@ pub struct Config {
     pub newline: Sourced<Newline>,
     pub max_blank_lines: Sourced<usize>,
     pub empty_blocks: Sourced<EmptyBlocks>,
+    /// The granular rules, presets' and the file's.
+    pub rules: Vec<Rule>,
+}
+
+/// A granular rule ([`crate::rules`]), and where it came from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Rule {
+    pub selector: Selector,
+    pub space_before: Option<usize>,
+    pub space_after: Option<usize>,
+    pub from: Layer,
+    /// `path:line:column`, for an error that names it.
+    pub origin: String,
+    /// Where it is in its file.
+    pub span: Range<usize>,
 }
 
 impl Default for Config {
@@ -201,6 +229,7 @@ impl Config {
             newline: at(Newline::Lf, edition),
             max_blank_lines: at(1, edition),
             empty_blocks: at(EmptyBlocks::Closed, edition),
+            rules: vec![],
         }
     }
 
@@ -259,6 +288,14 @@ impl Config {
         for entry in entries {
             match entry.key.as_str() {
                 "style_edition" => {}
+                "rules" => {
+                    let Value::Rules(rules) = &entry.value else {
+                        return Err(error(entry, format!("`rules` is a table of rules, not {}", entry.value)));
+                    };
+                    for rule in rules {
+                        config.rules.push(read_rule(path, source, rule)?);
+                    }
+                }
                 key if PRESETS.iter().any(|(group, _)| *group == key) => {}
                 "newline" => {
                     config.newline = match &entry.value {
@@ -289,6 +326,13 @@ impl Config {
                 }
             }
         }
+        for (i, rule) in config.rules.iter().enumerate() {
+            if let Some(first) = config.rules[..i].iter().find(|r| r.selector == rule.selector && r.from == rule.from) {
+                let (line, _) = line_column(source, first.span.start);
+                let message = format!("the rule for `{}` is written twice; first on line {line}", rule.selector);
+                return Err(ConfigError::new(path, source, Some(rule.span.clone()), message));
+            }
+        }
         Ok(config)
     }
 
@@ -312,6 +356,21 @@ impl Config {
             newline: self.newline.value,
             max_blank_lines: self.max_blank_lines.value,
             empty_blocks: self.empty_blocks.value,
+            rules: self
+                .rules
+                .iter()
+                .map(|rule| SpaceRule {
+                    selector: rule.selector.clone(),
+                    before: rule.space_before,
+                    after: rule.space_after,
+                    rank: match rule.from {
+                        Layer::Edition(_) => 0,
+                        Layer::Preset { .. } => 1,
+                        Layer::File => 2,
+                    },
+                    origin: rule.origin.clone(),
+                })
+                .collect(),
         }
     }
 
@@ -340,15 +399,45 @@ impl Config {
             ("max_blank_lines", self.max_blank_lines.value.to_string(), &self.max_blank_lines.from),
             ("empty_blocks", empty_blocks.to_string(), &self.empty_blocks.from),
         ];
-        let width = lines.iter().map(|(k, v, _)| k.len() + v.len()).max().unwrap_or(0) + 3;
-        lines
-            .iter()
-            .map(|(key, value, from)| {
-                let line = format!("{key} = {value}");
-                format!("{line:<width$} // {from}\n")
-            })
-            .collect()
+        let mut lines: Vec<(String, &Layer)> =
+            lines.iter().map(|(key, value, from)| (format!("{key} = {value}"), *from)).collect();
+        for rule in &self.rules {
+            let mut settings = vec![];
+            settings.extend(rule.space_before.map(|n| format!("space_before = {n}")));
+            settings.extend(rule.space_after.map(|n| format!("space_after = {n}")));
+            lines.push((format!("rules.{} = {{ {} }}", rule.selector, settings.join(" ")), &rule.from));
+        }
+        let width = lines.iter().map(|(line, _)| line.len()).max().unwrap_or(0);
+        lines.iter().map(|(line, from)| format!("{line:<width$} // {from}\n")).collect()
     }
+}
+
+/// A rule as written, checked: a selector the grammars know, and spaces in
+/// range.
+fn read_rule(path: &Path, source: &str, entry: &RuleEntry) -> Result<Rule, ConfigError> {
+    let error = |message: String| ConfigError::new(path, source, Some(entry.span.clone()), message);
+    let selector = Selector::parse(&entry.selector).map_err(error)?;
+    let (mut space_before, mut space_after) = (None, None);
+    for (key, value) in &entry.settings {
+        let n = match value {
+            Value::Integer(n) if (0..=MAX_SPACES as i64).contains(n) => *n as usize,
+            other => return Err(error(format!("`{key}` is a number of spaces from 0 to {MAX_SPACES}, not {other}"))),
+        };
+        let slot = match key.as_str() {
+            "space_before" => &mut space_before,
+            "space_after" => &mut space_after,
+            other => return Err(error(format!("a rule sets `space_before` or `space_after`, not `{other}`"))),
+        };
+        if slot.replace(n).is_some() {
+            return Err(error(format!("`{key}` is set twice in the rule for `{selector}`")));
+        }
+    }
+    if space_before.is_none() && space_after.is_none() {
+        return Err(error(format!("the rule for `{selector}` sets nothing")));
+    }
+    let (line, column) = line_column(source, entry.span.start);
+    let origin = format!("{}:{line}:{column}", path.display());
+    Ok(Rule { selector, space_before, space_after, from: Layer::File, origin, span: entry.span.clone() })
 }
 
 fn names(members: &[Member]) -> String {
@@ -356,7 +445,7 @@ fn names(members: &[Member]) -> String {
 }
 
 fn known() -> String {
-    let mut keys: Vec<&str> = vec!["style_edition", "newline"];
+    let mut keys: Vec<&str> = vec!["style_edition", "newline", "rules"];
     keys.extend(PRESETS.iter().map(|(group, _)| *group));
     keys.extend(SETTINGS.iter().map(|(name, _)| *name));
     keys.iter().map(|k| format!("`{k}`")).collect::<Vec<_>>().join(", ")

@@ -30,7 +30,7 @@ impl Language {
         }
     }
 
-    fn tree_sitter(self) -> rust_sitter::tree_sitter::Language {
+    pub(crate) fn tree_sitter(self) -> rust_sitter::tree_sitter::Language {
         match self {
             Self::Schema => schema_grammar::language(),
             Self::Package => package_grammar::language(),

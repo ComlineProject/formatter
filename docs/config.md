@@ -21,8 +21,28 @@
   duplicate, an unknown preset, a value out of range, an unknown edition,
   a syntax error.
 
-Not built yet: granular rules and the role vocabulary they need, so the
-presets bundle settings rather than rules for now; `extends`; `--explain`.
+- **Granular rules** (`src/rules.rs`):
+  - `space_before` / `space_after` on a selector, `kind.slot`
+    (`struct.name`, `field.colon`) or `slot` (`colon`).
+  - Kinds are the grammars' node kinds in snake_case, and slots their field
+    names. An alphabetic literal is `keyword`, and every type slot is `type`.
+    A helper construct's slots also belong to the construct it extends:
+    `AnnotationAssignment`'s `=` is `annotation.eq`.
+  - Selectors are checked against the grammars' vocabulary on load, with
+    suggestions for typos. Kinds and slots are checked separately, so a
+    pair that doesn't occur (`enum.colon`) matches nothing rather than
+    failing.
+  - A rule changes only gaps the style keeps on one line, and never joins
+    two words.
+  - A file's rule beats a preset's, a more specific one beats a less
+    specific one, and a tie that disagrees is an error naming both, found
+    when formatting.
+
+  `.idf`: `rules = { struct::name = { space_before = 3 } }`. KDL:
+  `rules { struct.name space_before=3 }`.
+
+Not built yet: presets made of rules (they bundle settings for now), layout
+options as rules, `extends`, `--explain`.
 
 The rest of this file is the design these come from. The decision is
 to use **a file of its own**, not a section of `comline.toml`: formatting
@@ -39,9 +59,10 @@ Whatever the syntax, the same five things:
    options play (`braces = next_line`, `fields = aligned`). See
    [Presets](#presets).
 4. **Plain settings**: numbers someone tunes (`max_width`, `tab_width`).
-5. **Granular rules**, **in order**: a selector naming where a rule applies
-   (`struct.name`, `annotation.eq`) plus what it sets. Order matters,
-   because between two equally specific rules the later one wins.
+5. **Granular rules**: a selector naming where a rule applies
+   (`struct.name`, `annotation.eq`) plus what it sets. Order doesn't
+   matter: two equally specific rules that disagree are an error
+   ([below](#making-rule-order-not-matter)).
 
 Point 5 decides a lot. A format whose maps are formally unordered can only
 hold ordered rules as a list of records, unless order stops mattering
@@ -202,6 +223,8 @@ So M4 can prototype both against real configs before choosing.
 
 ## Making rule order not matter
 
+**Decided: a tie is an error.** That's what's built.
+
 TOML's ordering problem disappears if order stops mattering. Two rules in
 the same layer with the same specificity that both cover a gap would be an
 **error**, not a "later wins". The error names both rules and asks for a
@@ -297,7 +320,8 @@ specificity, then order**. From lowest to highest:
 5. command-line overrides
 
 A rule in a higher layer beats any rule in a lower one, however specific.
-Inside one layer, the more specific rule wins, and then the later one.
+Inside one layer, the more specific rule wins, and two equally specific
+rules that disagree are an error.
 `--explain` names the layer and preset each winning rule came from.
 
 ### Later
