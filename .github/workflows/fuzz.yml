@@ -1,0 +1,61 @@
+name: Fuzz
+
+# The cargo-fuzz targets in fuzz/: any text formatted with a config drawn from
+# the input (`format`), and any text as a config file (`config`). A pull
+# request that touches the formatter runs each target for a minute, seeded
+# from tests/corpus and fuzz/seeds (fuzz/seed-corpus.sh). The nightly run
+# gives each target ten minutes on every core of the runner (libFuzzer's fork
+# mode) from a corpus cached between runs, and opens an issue on a failure
+# instead of blocking anyone's pull request. See fuzz/README.md.
+#
+# The jobs are the shared reusable workflow's (ComlineProject/.github,
+# fuzz.yml), run in the fuzz CI image (nightly and cargo-fuzz in it, nothing
+# installed here), as core's are. The report is an artifact and the job
+# summary; it isn't published (this repo has no `reports` branch).
+
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "fuzz/**"
+      - "tests/corpus/**"
+      - "Cargo.toml"
+      - "Cargo.lock"
+      - ".github/workflows/fuzz.yml"
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request supersedes this run; the nightly and
+# manual runs of a branch queue.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  fuzz:
+    name: fuzz
+    # What the reusable workflow's jobs may ask for: `issues: write` for the
+    # nightly's issue, `contents: write` for its publish job (which never
+    # runs here: `publish` is off).
+    permissions:
+      contents: write
+      issues: write
+    uses: ComlineProject/.github/.github/workflows/fuzz.yml@807dd25bcbf848275f5f2bc5dcdd15070dcc321b # main, no release tag yet
+    with:
+      image: ghcr.io/comlineproject/ci-fuzz@sha256:d18222e3007d318c73b1df500d997222ff6dca536b4b0e89e6ab7e55fc81326a
+      targets: >-
+        [
+          {"target": "format", "dict": "format.dict"},
+          {"target": "config", "dict": "config.dict"}
+        ]
+      fuzz-dir: fuzz
+      # Inputs stop at 1 KiB, as core's: the parser costs about a millisecond
+      # per kilobyte under the sanitizer, and what goes wrong shows up in
+      # short inputs.
+      libfuzzer-args: -max_len=1024
+      report-path: reports/formatter.fuzz.json
+      default-branch: master

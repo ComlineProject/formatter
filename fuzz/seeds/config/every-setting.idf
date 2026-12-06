@@ -1,0 +1,21 @@
+// Formatting for the acme schemas.
+style_edition = 1
+extends = "../format.idf"
+indent = tabs
+indent_width = 2
+tab_width = 8
+max_width = 120
+newline = "crlf"
+max_blank_lines = 2
+blank_lines = collapse
+empty_blocks = open
+braces = next_line
+fields = aligned
+annotations = tight
+colons = around
+
+rules = {
+    struct::name = { space_before = 3 }
+    annotation::eq = { space_before = 0 space_after = 0 }
+    colon = { space_after = 2 }
+}

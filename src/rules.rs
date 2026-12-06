@@ -111,6 +111,16 @@ impl fmt::Display for RuleConflict {
     }
 }
 
+/// Every construct a selector can name (`struct`, `enum_variant`), in order.
+pub fn selector_kinds() -> impl Iterator<Item = &'static str> {
+    Vocabulary::get().kinds.iter().map(String::as_str)
+}
+
+/// Every slot a selector can name (`name`, `colon`, `keyword`), in order.
+pub fn selector_slots() -> impl Iterator<Item = &'static str> {
+    Vocabulary::get().slots.iter().map(String::as_str)
+}
+
 /// Every kind and slot name the two grammars have.
 struct Vocabulary {
     kinds: BTreeSet<String>,
