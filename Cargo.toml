@@ -13,12 +13,13 @@ path = "src/lib.rs"
 [dependencies]
 # The grammars: `.ids` and `.idp` parse with core's own tree-sitter languages,
 # so the formatter never disagrees with the compiler about what a file says.
-# By git rev, like the rest of the tree, and the same rev as the CLI and
-# the language server: they link this crate beside their own `comline-core`,
-# and one rev means one copy of core and one grammar, the compiler's. Bump it
-# with theirs. Local iteration: uncomment the `[patch]` below onto a sibling
+# By git rev, like the rest of the tree. A consumer (the CLI, the language
+# server) pins a commit of this crate that is on its own `comline-core` rev:
+# one copy of core, and the compiler's own grammar. A core bump here is a new
+# commit for the consumer on that rev to move to; one on an older rev keeps
+# the commit it has. Local iteration: uncomment the `[patch]` below onto a sibling
 # `core` checkout.
-comline-core = { git = "https://github.com/ComlineProject/core", rev = "868e8310e33df317e3cba4f76b81fbcd8639c1c2" }
+comline-core = { git = "https://github.com/ComlineProject/core", rev = "76c34d8cd1fef91750bc9dbec9ecfb54b8a29d39" }
 # The raw tree-sitter tree (`rust_sitter::tree_sitter`), comments and all:
 # core's typed AST drops them.
 rust-sitter = "0.4.5"
