@@ -256,11 +256,15 @@ impl<'s> Printer<'s> {
         }
     }
 
-    /// Display width, a tab counting as `tab_width`.
     fn width(&self, text: &str) -> usize {
-        let tabs = text.matches('\t').count();
-        text.width() + tabs * self.settings.tab_width
+        width(text, self.settings.tab_width)
     }
+}
+
+/// Display width, a tab counting as `tab_width`.
+pub(crate) fn width(text: &str, tab_width: usize) -> usize {
+    let tabs = text.matches('\t').count();
+    text.width() + tabs * tab_width
 }
 
 #[cfg(test)]

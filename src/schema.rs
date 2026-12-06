@@ -14,7 +14,7 @@
 use crate::doc::Doc;
 use crate::layout::{self, Bracket, Sep};
 use crate::rules;
-use crate::settings::{EmptyBlocks, Settings};
+use crate::settings::{Braces, EmptyBlocks, Fields, Settings};
 use crate::tokens::Tokens;
 
 /// Nodes that each start on a line of their own, inside a block or at the
@@ -163,6 +163,9 @@ fn separator(tokens: &Tokens<'_>, settings: &Settings, marks: &Marks, next: usiz
     if marks.item_start[next] {
         return Sep::Break { keep_blank_lines: true };
     }
+    if marks.open[next] == Some(Bracket::Block) && settings.braces == Braces::NextLine {
+        return Sep::Break { keep_blank_lines: false };
+    }
     match (marks.open[prev], marks.close[next]) {
         (Some(Bracket::Group { .. }), Some(Bracket::Group { .. })) => return Sep::None,
         (Some(Bracket::Group { padded }), _) | (_, Some(Bracket::Group { padded })) => {
@@ -222,10 +225,17 @@ fn starts_with_word(text: &str) -> bool {
 }
 
 /// Lay `tokens` out; `spaces` are the rules' ([`crate::rules::spaces`]).
-pub fn build(tokens: &Tokens<'_>, settings: &Settings, spaces: &[Option<usize>]) -> Doc {
+pub fn build(
+    tokens: &Tokens<'_>,
+    settings: &Settings,
+    spaces: &[Option<rules::Applied>],
+    explain: &mut Vec<crate::Explanation>,
+) -> Doc {
     let marks = Marks::of(tokens);
-    layout::build(tokens, settings, &marks.open, &marks.close, |next| {
-        let sep = separator(tokens, settings, &marks, next);
-        rules::apply(sep, spaces[next], text(tokens, next - 1), text(tokens, next))
-    })
+    let style = |next| separator(tokens, settings, &marks, next);
+    let mut seps = rules::separators(tokens, &settings.rules, spaces, style, explain);
+    if settings.fields == Fields::Aligned {
+        crate::align::fields(tokens, settings, &marks.open, &marks.close, spaces, &mut seps, explain);
+    }
+    layout::build(tokens, settings, &marks.open, &marks.close, |next| seps[next])
 }

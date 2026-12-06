@@ -33,6 +33,24 @@ pub enum EmptyBlocks {
     Open,
 }
 
+/// Where a block's `{` goes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Braces {
+    /// `struct A {`
+    SameLine,
+    /// `struct A` and `{` on the next line.
+    NextLine,
+}
+
+/// How the fields of a block line up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Fields {
+    /// `name: type`, one space after the colon.
+    Plain,
+    /// Every field's type in one column, where every line still fits.
+    Aligned,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settings {
     pub indent: Indent,
@@ -46,6 +64,9 @@ pub struct Settings {
     /// The most blank lines kept in a row. More are collapsed to this many.
     pub max_blank_lines: usize,
     pub empty_blocks: EmptyBlocks,
+    /// Schemas only: a package config's dictionaries are laid out as written.
+    pub braces: Braces,
+    pub fields: Fields,
     /// Spaces before and after named slots, over the style's.
     pub rules: Vec<crate::rules::SpaceRule>,
 }
@@ -59,6 +80,8 @@ impl Default for Settings {
             newline: Newline::Lf,
             max_blank_lines: 1,
             empty_blocks: EmptyBlocks::Closed,
+            braces: Braces::SameLine,
+            fields: Fields::Plain,
             rules: vec![],
         }
     }

@@ -4,7 +4,7 @@
 use std::path::Path;
 
 use comline_formatter::config::{self, Config, IndentKind, Layer, IDF_FILE, KDL_FILE};
-use comline_formatter::settings::{EmptyBlocks, Indent, Newline};
+use comline_formatter::settings::{Braces, EmptyBlocks, Fields, Indent, Newline};
 use comline_formatter::{format, Language, Settings};
 use pretty_assertions::assert_eq;
 
@@ -56,6 +56,8 @@ fn both_formats_read_to_the_same_configuration() {
             newline: Newline::Crlf,
             max_blank_lines: 2,
             empty_blocks: EmptyBlocks::Open,
+            braces: Braces::SameLine,
+            fields: Fields::Plain,
             rules: vec![],
         }
     );
@@ -79,6 +81,8 @@ max_width = 120     // the config file
 newline = crlf      // the config file
 max_blank_lines = 2 // the config file
 empty_blocks = open // preset empty_blocks = open
+braces = same_line  // style edition 1
+fields = plain      // style edition 1
 "
     );
 }

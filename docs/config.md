@@ -41,8 +41,28 @@
   `.idf`: `rules = { struct::name = { space_before = 3 } }`. KDL:
   `rules { struct.name space_before=3 }`.
 
-Not built yet: presets made of rules (they bundle settings for now), layout
-options as rules, `extends`, `--explain`.
+- **Presets** bundle settings, rules, or both. Groups:
+  - `indent` (`spaces`, `tabs`), `blank_lines` (`keep`, `collapse`),
+    `empty_blocks` (`closed`, `open`);
+  - `braces` (`same_line`, `next_line`; schemas only);
+  - `fields` (`plain`, `aligned`): types in one column in struct, error and
+    validator blocks. Measured from tokens, never the source's layout, so it
+    stays idempotent. A block where an aligned line would pass `max_width`
+    isn't aligned, and a field with a comment inside or a rule on its `:`
+    keeps its own spacing;
+  - made of rules: `annotations` (`spaced`, `tight`: `@id=3`, `R(min=1)`)
+    and `colons` (`after`, `around`: `name : u8`).
+- **`--explain`** (`comline_formatter::explain`): each place a rule or an
+  option gave way, and why. A rule asked for spaces where the style breaks
+  the line, where a group may break, inside a string, or between two
+  words; or a block wasn't aligned because a line would be too wide.
+- **`extends = "path"`**: start from another config file, in either format,
+  relative to this one. Everything from it is a layer below this file's
+  presets, and `--print-config` says `extended from <path>`. A cycle, a
+  missing file, or a different `style_edition` is an error.
+
+Not possible: trailing commas. The grammar doesn't accept one, and adding a
+token would break the "same tokens" invariant.
 
 The rest of this file is the design these come from. The decision is
 to use **a file of its own**, not a section of `comline.toml`: formatting
@@ -314,10 +334,10 @@ The user's rule wins. This is CSS's cascade layers: **layer first, then
 specificity, then order**. From lowest to highest:
 
 1. the style edition's defaults
-2. the base preset
-3. option presets, in the order the file names them
-4. the file's granular rules
-5. command-line overrides
+2. a file this one `extends` (all of it, its own layers flattened)
+3. presets
+4. the file's own settings and granular rules
+5. command-line overrides (not built)
 
 A rule in a higher layer beats any rule in a lower one, however specific.
 Inside one layer, the more specific rule wins, and two equally specific

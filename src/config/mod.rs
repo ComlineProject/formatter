@@ -19,7 +19,7 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 
 use crate::rules::{Selector, SpaceRule, MAX_SPACES};
-use crate::settings::{EmptyBlocks, Indent, Newline, Settings};
+use crate::settings::{Braces, EmptyBlocks, Fields, Indent, Newline, Settings};
 
 /// The file names searched for, one per format.
 pub const IDF_FILE: &str = "format.idf";
@@ -120,16 +120,32 @@ impl StyleEdition {
 pub enum Layer {
     /// The style edition's default.
     Edition(StyleEdition),
+    /// A config file this one extends: everything it resolved to, a layer
+    /// below this file's presets.
+    Extended(PathBuf),
     /// A preset the file names: `group = member`.
     Preset { group: &'static str, member: &'static str },
     /// The file sets it itself.
     File,
 }
 
+impl Layer {
+    /// Its rank: a rule from a higher one wins.
+    pub fn rank(&self) -> u8 {
+        match self {
+            Layer::Edition(_) => 0,
+            Layer::Extended(_) => 1,
+            Layer::Preset { .. } => 2,
+            Layer::File => 3,
+        }
+    }
+}
+
 impl fmt::Display for Layer {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Layer::Edition(edition) => write!(f, "style edition {}", *edition as u8),
+            Layer::Extended(path) => write!(f, "extended from {}", path.display()),
             Layer::Preset { group, member } => write!(f, "preset {group} = {member}"),
             Layer::File => write!(f, "the config file"),
         }
@@ -160,6 +176,8 @@ pub struct Config {
     pub newline: Sourced<Newline>,
     pub max_blank_lines: Sourced<usize>,
     pub empty_blocks: Sourced<EmptyBlocks>,
+    pub braces: Sourced<Braces>,
+    pub fields: Sourced<Fields>,
     /// The granular rules, presets' and the file's.
     pub rules: Vec<Rule>,
 }
@@ -189,6 +207,10 @@ enum Set {
     Indent(IndentKind),
     MaxBlankLines(usize),
     EmptyBlocks(EmptyBlocks),
+    Braces(Braces),
+    Fields(Fields),
+    /// A granular rule: its selector, then spaces before and after.
+    Rule(&'static str, Option<usize>, Option<usize>),
 }
 
 /// A preset: its name and the values it sets.
@@ -204,6 +226,20 @@ const PRESETS: &[(&str, &[Member])] = &[
         "empty_blocks",
         &[("closed", &[Set::EmptyBlocks(EmptyBlocks::Closed)]), ("open", &[Set::EmptyBlocks(EmptyBlocks::Open)])],
     ),
+    ("braces", &[("same_line", &[Set::Braces(Braces::SameLine)]), ("next_line", &[Set::Braces(Braces::NextLine)])]),
+    ("fields", &[("plain", &[Set::Fields(Fields::Plain)]), ("aligned", &[Set::Fields(Fields::Aligned)])]),
+    // Presets made of rules.
+    (
+        "annotations",
+        &[
+            ("spaced", &[]),
+            (
+                "tight",
+                &[Set::Rule("annotation.eq", Some(0), Some(0)), Set::Rule("annotation_arg.eq", Some(0), Some(0))],
+            ),
+        ],
+    ),
+    ("colons", &[("after", &[]), ("around", &[Set::Rule("colon", Some(1), None)])]),
 ];
 
 /// The settings a file sets itself, and the range each may take.
@@ -229,12 +265,20 @@ impl Config {
             newline: at(Newline::Lf, edition),
             max_blank_lines: at(1, edition),
             empty_blocks: at(EmptyBlocks::Closed, edition),
+            braces: at(Braces::SameLine, edition),
+            fields: at(Fields::Plain, edition),
             rules: vec![],
         }
     }
 
     /// Read the config file at `path`, in the format its name says.
     pub fn load(path: &Path) -> Result<Config, ConfigError> {
+        Config::load_from(path, &mut vec![])
+    }
+
+    /// [`Config::load`], with the files already being loaded through
+    /// `extends`, to refuse a cycle.
+    fn load_from(path: &Path, loading: &mut Vec<PathBuf>) -> Result<Config, ConfigError> {
         let source = std::fs::read_to_string(path)
             .map_err(|e| ConfigError::new(path, "", None, format!("can't read it: {e}")))?;
         let entries = if path.extension().is_some_and(|e| e == "kdl") {
@@ -242,12 +286,36 @@ impl Config {
         } else {
             idf::entries(path, &source)?
         };
-        Config::resolve(path, &source, &entries)
+
+        let base = match entries.iter().find(|e| e.key == "extends") {
+            None => None,
+            Some(entry) => {
+                let error = |message: String| ConfigError::new(path, &source, Some(entry.span.clone()), message);
+                let Value::Name(relative) = &entry.value else {
+                    return Err(error(format!("`extends` is a path to a config file, not {}", entry.value)));
+                };
+                let base = path.parent().unwrap_or(Path::new(".")).join(relative);
+                let canonical = base.canonicalize().map_err(|e| error(format!("can't read `{relative}`: {e}")))?;
+                if loading.contains(&canonical) {
+                    return Err(error(format!("`{relative}` extends this file back: a cycle")));
+                }
+                loading.push(canonical);
+                let config = Config::load_from(&base, loading)?;
+                loading.pop();
+                Some((base, config))
+            }
+        };
+        Config::resolve(path, &source, &entries, base)
     }
 
     /// The configuration `entries` (read from `path`, whose text is
-    /// `source`) describe.
-    pub fn resolve(path: &Path, source: &str, entries: &[Entry]) -> Result<Config, ConfigError> {
+    /// `source`) describe, over `base` when the file extends one.
+    pub fn resolve(
+        path: &Path,
+        source: &str,
+        entries: &[Entry],
+        base: Option<(PathBuf, Config)>,
+    ) -> Result<Config, ConfigError> {
         let error = |entry: &Entry, message: String| ConfigError::new(path, source, Some(entry.span.clone()), message);
 
         for (i, entry) in entries.iter().enumerate() {
@@ -257,16 +325,27 @@ impl Config {
             }
         }
 
+        let base_edition = base.as_ref().map(|(_, config)| config.style_edition.value);
         let edition = match entries.iter().find(|e| e.key == "style_edition") {
-            None => StyleEdition::LATEST,
+            None => base_edition.unwrap_or(StyleEdition::LATEST),
             Some(entry) => match entry.value {
-                Value::Integer(n) => StyleEdition::from_number(n).ok_or_else(|| {
-                    error(entry, format!("style edition {n} isn't one this formatter knows (it knows 1)"))
-                })?,
+                Value::Integer(n) => {
+                    let edition = StyleEdition::from_number(n).ok_or_else(|| {
+                        error(entry, format!("style edition {n} isn't one this formatter knows (it knows 1)"))
+                    })?;
+                    if let Some(base) = base_edition.filter(|base| *base != edition) {
+                        let message = format!("style edition {n}, but the file it extends is in {}", base as u8);
+                        return Err(error(entry, message));
+                    }
+                    edition
+                }
                 ref other => return Err(error(entry, format!("`style_edition` is a number, not {other}"))),
             },
         };
-        let mut config = Config::defaults(edition);
+        let mut config = match base {
+            Some((base_path, base)) => base.extended_from(&base_path),
+            None => Config::defaults(edition),
+        };
         if entries.iter().any(|e| e.key == "style_edition") {
             config.style_edition.from = Layer::File;
         }
@@ -287,7 +366,7 @@ impl Config {
         }
         for entry in entries {
             match entry.key.as_str() {
-                "style_edition" => {}
+                "style_edition" | "extends" => {}
                 "rules" => {
                     let Value::Rules(rules) = &entry.value else {
                         return Err(error(entry, format!("`rules` is a table of rules, not {}", entry.value)));
@@ -336,11 +415,57 @@ impl Config {
         Ok(config)
     }
 
+    /// This configuration as the base of a file that extends `path`: every
+    /// value from it, a layer below that file's presets. Values it got from a
+    /// file further down keep naming that file.
+    fn extended_from(mut self, path: &Path) -> Config {
+        let layer = |from: &mut Layer| {
+            if !matches!(from, Layer::Extended(_)) {
+                *from = Layer::Extended(path.to_path_buf());
+            }
+        };
+        // Every field by name: a new one doesn't compile until it's here.
+        let Config {
+            style_edition,
+            indent,
+            indent_width,
+            tab_width,
+            max_width,
+            newline,
+            max_blank_lines,
+            empty_blocks,
+            braces,
+            fields,
+            rules,
+        } = &mut self;
+        layer(&mut style_edition.from);
+        layer(&mut indent.from);
+        layer(&mut indent_width.from);
+        layer(&mut tab_width.from);
+        layer(&mut max_width.from);
+        layer(&mut newline.from);
+        layer(&mut max_blank_lines.from);
+        layer(&mut empty_blocks.from);
+        layer(&mut braces.from);
+        layer(&mut fields.from);
+        for rule in rules {
+            layer(&mut rule.from);
+        }
+        self
+    }
+
     fn apply(&mut self, set: Set, from: Layer) {
         match set {
             Set::Indent(value) => self.indent = Sourced { value, from },
             Set::MaxBlankLines(value) => self.max_blank_lines = Sourced { value, from },
             Set::EmptyBlocks(value) => self.empty_blocks = Sourced { value, from },
+            Set::Braces(value) => self.braces = Sourced { value, from },
+            Set::Fields(value) => self.fields = Sourced { value, from },
+            Set::Rule(selector, space_before, space_after) => {
+                let selector = Selector::parse(selector).expect("a preset's selectors are the grammars'");
+                let origin = from.to_string();
+                self.rules.push(Rule { selector, space_before, space_after, from, origin, span: 0..0 });
+            }
         }
     }
 
@@ -356,6 +481,8 @@ impl Config {
             newline: self.newline.value,
             max_blank_lines: self.max_blank_lines.value,
             empty_blocks: self.empty_blocks.value,
+            braces: self.braces.value,
+            fields: self.fields.value,
             rules: self
                 .rules
                 .iter()
@@ -363,11 +490,7 @@ impl Config {
                     selector: rule.selector.clone(),
                     before: rule.space_before,
                     after: rule.space_after,
-                    rank: match rule.from {
-                        Layer::Edition(_) => 0,
-                        Layer::Preset { .. } => 1,
-                        Layer::File => 2,
-                    },
+                    rank: rule.from.rank(),
                     origin: rule.origin.clone(),
                 })
                 .collect(),
@@ -389,6 +512,14 @@ impl Config {
             EmptyBlocks::Closed => "closed",
             EmptyBlocks::Open => "open",
         };
+        let braces = match self.braces.value {
+            Braces::SameLine => "same_line",
+            Braces::NextLine => "next_line",
+        };
+        let fields = match self.fields.value {
+            Fields::Plain => "plain",
+            Fields::Aligned => "aligned",
+        };
         let lines = [
             ("style_edition", (self.style_edition.value as u8).to_string(), &self.style_edition.from),
             ("indent", indent.to_string(), &self.indent.from),
@@ -398,6 +529,8 @@ impl Config {
             ("newline", newline.to_string(), &self.newline.from),
             ("max_blank_lines", self.max_blank_lines.value.to_string(), &self.max_blank_lines.from),
             ("empty_blocks", empty_blocks.to_string(), &self.empty_blocks.from),
+            ("braces", braces.to_string(), &self.braces.from),
+            ("fields", fields.to_string(), &self.fields.from),
         ];
         let mut lines: Vec<(String, &Layer)> =
             lines.iter().map(|(key, value, from)| (format!("{key} = {value}"), *from)).collect();
@@ -445,7 +578,7 @@ fn names(members: &[Member]) -> String {
 }
 
 fn known() -> String {
-    let mut keys: Vec<&str> = vec!["style_edition", "newline", "rules"];
+    let mut keys: Vec<&str> = vec!["extends", "style_edition", "newline", "rules"];
     keys.extend(PRESETS.iter().map(|(group, _)| *group));
     keys.extend(SETTINGS.iter().map(|(name, _)| *name));
     keys.iter().map(|k| format!("`{k}`")).collect::<Vec<_>>().join(", ")

@@ -84,26 +84,29 @@ What's built and what's next. For the reasoning, see [design.md](design.md).
   whitespace-only line, and in `stdlib--comline--config.idp` ten one-line
   `map` entries of 101 to 115 columns broken one key a line.
 
-### M4: configuration (in progress)
-See [config.md](config.md). Done so far:
-- the `Config` model and its layers;
-- both readers (`format.idf`, `comline-format.kdl`) and discovery;
-- three preset groups (`indent`, `blank_lines`, `empty_blocks`) and the
-  plain settings;
-- `--print-config`, in the `fmt` example;
-- tests that both formats read to the same configuration, and of every error;
-- granular rules (`space_before`/`space_after` on `kind.slot` selectors),
-  with the grammars' vocabulary, specificity, and a tie that disagrees
-  being an error.
+### M4: configuration ✅ (both formats kept, see open questions)
+See [config.md](config.md).
+- The `Config` model in layers (edition, `extends`, presets, the file),
+  both readers (`format.idf`, `comline-format.kdl`), discovery,
+  `--print-config`.
+- Granular rules: `space_before`/`space_after` on `kind.slot` selectors from
+  the grammars' vocabulary. Specificity decides between rules, and a tie
+  that disagrees is an error.
+- Presets of settings and of rules: `indent`, `blank_lines`, `empty_blocks`,
+  `braces`, `fields`, `annotations`, `colons`.
+- Layout options: `braces = next_line`, and `fields = aligned`, which gives
+  way to `max_width`.
+- `--explain`, and `extends`.
+- Tests: every option at once over the corpus, and the stress test with
+  every option alternating with the defaults (19,000 cases in the full
+  run).
 
-Still to do:
-- Choose the format, and drop the other reader.
-- Base presets (`comline`, `compact`, ...): complete styles written as a
-  diff against the default.
-- Presets made of rules, not only settings.
-- Layout options (brace style, alignment, trailing commas, blank lines),
-  each with its fallback order.
-- `--explain`.
+Left for later:
+- Base presets (`comline`, `compact`), complete styles written as a diff
+  against the default.
+- Command-line overrides as the top layer, with M5's CLI.
+- A hand-kept vocabulary, if the grammar's names prove unstable for
+  selectors.
 
 ### M5: integrations
 - `comline fmt` / `comline fmt --check` in the CLI.

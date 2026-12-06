@@ -125,10 +125,14 @@ fn text<'s>(tokens: &Tokens<'s>, index: usize) -> &'s str {
 }
 
 /// Lay `tokens` out; `spaces` are the rules' ([`crate::rules::spaces`]).
-pub fn build(tokens: &Tokens<'_>, settings: &Settings, spaces: &[Option<usize>]) -> Doc {
+pub fn build(
+    tokens: &Tokens<'_>,
+    settings: &Settings,
+    spaces: &[Option<rules::Applied>],
+    explain: &mut Vec<crate::Explanation>,
+) -> Doc {
     let marks = Marks::of(tokens);
-    layout::build(tokens, settings, &marks.open, &marks.close, |next| {
-        let sep = separator(tokens, settings, &marks, next);
-        rules::apply(sep, spaces[next], text(tokens, next - 1), text(tokens, next))
-    })
+    let style = |next| separator(tokens, settings, &marks, next);
+    let seps = rules::separators(tokens, &settings.rules, spaces, style, explain);
+    layout::build(tokens, settings, &marks.open, &marks.close, |next| seps[next])
 }

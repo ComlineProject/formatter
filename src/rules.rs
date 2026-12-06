@@ -288,9 +288,17 @@ fn slots(tokens: &Tokens<'_>) -> Vec<Slot> {
     }
 }
 
-/// The spaces the rules put in each gap, by the index of the token after it:
-/// `None` where no rule applies.
-pub fn spaces(tokens: &Tokens<'_>, rules: &[SpaceRule]) -> Result<Vec<Option<usize>>, RuleConflict> {
+/// The rule that won a gap, and the spaces it asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Applied {
+    pub spaces: usize,
+    /// Its index in the rules.
+    pub rule: usize,
+}
+
+/// The rule winning each gap, by the index of the token after it: `None`
+/// where no rule applies.
+pub fn spaces(tokens: &Tokens<'_>, rules: &[SpaceRule]) -> Result<Vec<Option<Applied>>, RuleConflict> {
     let n = tokens.tokens.len();
     let mut spaces = vec![None; n];
     if rules.is_empty() {
@@ -327,26 +335,67 @@ pub fn spaces(tokens: &Tokens<'_>, rules: &[SpaceRule]) -> Result<Vec<Option<usi
             };
             return Err(RuleConflict { at: tokens.tokens[gap].range.start, first: describe(*first), second: describe(*other) });
         }
-        spaces[gap] = Some(*value);
+        spaces[gap] = Some(Applied { spaces: *value, rule: *first });
     }
     Ok(spaces)
 }
 
-/// What a gap becomes with `spaces` from a rule over the style's `sep`.
+/// The separators of every gap, by the index of the token after it: the
+/// style's (`style`), with the winning rule's spaces over it where it may.
 /// Only a gap the style keeps on one line changes, and never so that two
-/// words run together.
-pub fn apply(sep: Sep, spaces: Option<usize>, prev: &str, next: &str) -> Sep {
-    let Some(spaces) = spaces else { return sep };
-    if !matches!(sep, Sep::None | Sep::Space | Sep::Spaces(_)) {
-        return sep;
+/// words run together; where a rule gives way, `explain` says so.
+pub fn separators(
+    tokens: &Tokens<'_>,
+    rules: &[SpaceRule],
+    spaces: &[Option<Applied>],
+    style: impl Fn(usize) -> Sep,
+    explain: &mut Vec<crate::Explanation>,
+) -> Vec<Sep> {
+    let mut seps = vec![Sep::None; tokens.tokens.len()];
+    for next in 1..tokens.tokens.len() {
+        let sep = style(next);
+        seps[next] = match spaces[next] {
+            None => sep,
+            Some(applied) => {
+                let text = |i: usize| tokens.text(&tokens.tokens[i].range).trim_end();
+                let (sep, gave_way) = apply(sep, applied.spaces, text(next - 1), text(next));
+                if let Some(why) = gave_way {
+                    let rule = &rules[applied.rule];
+                    explain.push(crate::Explanation {
+                        at: tokens.tokens[next].range.start,
+                        message: format!(
+                            "`{}` ({}) asks for {} space(s) before `{}`, but {why}",
+                            rule.selector,
+                            rule.origin,
+                            applied.spaces,
+                            text(next)
+                        ),
+                    });
+                }
+                sep
+            }
+        };
+    }
+    seps
+}
+
+/// `sep` with `spaces` from a rule over it, and why the rule gave way if it
+/// did.
+fn apply(sep: Sep, spaces: usize, prev: &str, next: &str) -> (Sep, Option<&'static str>) {
+    match sep {
+        Sep::None | Sep::Space | Sep::Spaces(_) => {}
+        Sep::Break { .. } => return (sep, Some("the style breaks the line there")),
+        Sep::Line | Sep::SoftLine => return (sep, Some("the line may break there, which is the layout's")),
+        Sep::Verbatim => return (sep, Some("that's inside a string")),
     }
     let word = |c: Option<char>| c.is_some_and(|c| c.is_alphanumeric() || c == '_');
     if spaces == 0 && word(prev.chars().last()) && word(next.chars().next()) {
-        return sep;
+        return (sep, Some("no space there would join two words"));
     }
-    match spaces {
+    let sep = match spaces {
         0 => Sep::None,
         1 => Sep::Space,
         n => Sep::Spaces(n),
-    }
+    };
+    (sep, None)
 }
