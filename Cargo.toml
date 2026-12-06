@@ -19,6 +19,8 @@ comline-core = { git = "https://github.com/ComlineProject/core", rev = "f442f2ac
 # The raw tree-sitter tree (`rust_sitter::tree_sitter`), comments and all:
 # core's typed AST drops them.
 rust-sitter = "0.4.5"
+# Display width of text, for measuring lines against `max_width`.
+unicode-width = "0.2"
 
 [dev-dependencies]
 pretty_assertions = "1.4.0"

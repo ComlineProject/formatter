@@ -2,8 +2,9 @@
 
 Formats Comline schemas (`.ids`) and package configs (`.idp`).
 
-Early work: so far it parses a file with core's grammars into a lossless
-token stream. Layout and printing come next.
+Early work: it formats every file, but with a baseline layout that keeps
+the author's line breaks and normalises indentation, spacing, blank lines
+and line ends. Per-declaration layout comes next.
 
 - [docs/design.md](docs/design.md): how it works, what can be configured,
   rule priority, style editions
@@ -12,6 +13,7 @@ token stream. Layout and printing come next.
 
 ```sh
 cargo test
+cargo run --example fmt -- path/to/file.ids    # the file formatted, checked
 cargo run --example dump -- path/to/file.ids   # tokens and the trivia between them
 ```
 

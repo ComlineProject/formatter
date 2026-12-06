@@ -15,21 +15,37 @@ What's built and what's next. For the reasoning, see [design.md](design.md).
 - `examples/dump.rs`: prints a file's tokens and gaps, for working on
   builders.
 
-### M1: layout document and printer
-- The document IR (`text`, `line`, `softline`, `hardline`, `indent`,
-  `group`) and a width-fitting printer: tabs or spaces, tab width, max width,
-  newline style. Hand-rolled or the `pretty` crate. Decide by whether
-  ordered fallback alternatives (design.md, "Rule priority") fit `pretty`'s
-  model.
-- Comment attachment: trailing (same line as the previous token) versus
-  leading. Blank lines kept, capped.
-- `verify` module: the four invariants, as a function both the tests and a
-  `--verify` flag can call.
+### M1: layout document and printer ✅
+- `doc`: the document IR (`Text`, `Line`, `SoftLine`, `HardLine`,
+  `Indent`, `Group`, plus `Choice` for ordered fallback layouts) and a
+  hand-rolled printer. `pretty` has no equivalent of `Choice`, which the rule
+  priority design needs. The printer never recurses. It handles tabs or
+  spaces, tab width, max width, the newline, and display width for wide
+  characters. It never leaves trailing whitespace.
+- `settings`: the printer's settings, fixed defaults until the config file.
+- `gap`: a gap's comments, which ones trail the previous token (those on its
+  line), and the line breaks around each.
+- `baseline`: the layout until builders exist. It keeps the author's line
+  breaks and blank lines (capped), indents by bracket depth, collapses
+  spaces, and never removes whitespace between tokens. Over the corpus it
+  changes 3 of 46 files: a leading blank line, a whitespace-only line, and
+  continuation lines inside `assert(` indented one level instead of aligned
+  under the paren.
+- `verify`: the four invariants (parses, same tokens, same comments,
+  idempotent) as `format_checked`. The corpus passes them under three
+  settings, and CRLF copies of the corpus format the same as LF.
+- `examples/fmt.rs`: formats a file, checked.
 
 ### M2: default style for `.ids`
 - A builder for every declaration: `use`, `const`, `struct`, `enum`,
   `protocol`, `error`, `settings`, `validator`, type alias, and annotations
-  and docstrings on each.
+  and docstrings on each. Builders replace `baseline`, declaration by
+  declaration.
+- Builders walk the tree, so either they don't recurse or the formatter caps
+  depth like core's `parse_schema` (`MAX_SYNTAX_DEPTH`). The lexer and
+  printer don't recurse.
+- Continuation lines in calls: aligned under the open paren, or one indent?
+  This is a default the config will expose.
 - `format(source, language, &Config) -> Result<String, Error>`.
 - Corpus tests: the invariants on every file, plus snapshot tests of the
   output.
