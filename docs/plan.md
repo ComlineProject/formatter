@@ -122,9 +122,16 @@ Left for later:
   the language server's analysis library, which now has the formatter, but
   doesn't call it).
 
-### M6: fuzzing
-- Random configs × corpus, checking the invariants. Also format core's fuzz
-  corpus.
+### M6: fuzzing ✅
+See [fuzz/README.md](../fuzz/README.md).
+- Random configs × corpus, checking the invariants, and that both config
+  formats read a config the same: 48 configs in every test run
+  (`tests/random_configs.rs`), a thousand in the ignored run (46,000
+  formats, all within the invariants).
+- cargo-fuzz targets, run in CI only (a minute each on a pull request, ten
+  nightly): `format` (any text with a drawn config) and `config` (any text as
+  a config file). Core's fuzz corpus isn't committed; it comes from the same
+  repo files as `tests/corpus`, which seeds `format`.
 
 ## Open questions
 

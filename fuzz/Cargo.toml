@@ -1,0 +1,34 @@
+[package]
+name = "comline-formatter-fuzz"
+version = "0.0.0"
+edition = "2021"
+license = "GPL-3.0-only"
+publish = false
+
+# cargo-fuzz targets for the formatter: any text formatted with a drawn
+# config, and any text as a config file. Outside the crate's build: they need
+# nightly, `cargo +nightly fuzz run --fuzz-dir fuzz <target>`. See README.md.
+
+# Its own workspace, so the formatter's build never includes it.
+[workspace]
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+libfuzzer-sys = "0.4"
+comline-formatter = { path = ".." }
+
+[[bin]]
+name = "format"
+path = "fuzz_targets/format.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "config"
+path = "fuzz_targets/config.rs"
+test = false
+doc = false
+bench = false
