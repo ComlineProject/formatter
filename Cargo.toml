@@ -15,7 +15,7 @@ path = "src/lib.rs"
 # so the formatter never disagrees with the compiler about what a file says.
 # By git rev, like the rest of the tree. Local iteration: uncomment the
 # `[patch]` below onto a sibling `core` checkout.
-comline-core = { git = "https://github.com/ComlineProject/core", rev = "f442f2acf5658064e5cbe441d7dbbeefd2c0b831" }
+comline-core = { git = "https://github.com/ComlineProject/core", rev = "1913ed05a97e8807d546d09b23bf2f6dd3122f6b" }
 # The raw tree-sitter tree (`rust_sitter::tree_sitter`), comments and all:
 # core's typed AST drops them.
 rust-sitter = "0.4.5"
