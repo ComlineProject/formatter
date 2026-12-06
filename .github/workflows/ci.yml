@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+# A newer push to the same pull request supersedes this run; a branch's runs
+# queue instead.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  # The toolchain matrix (stable, beta, nightly), the same build and tests on
+  # the other platforms (core#9), and a stable canary on ubuntu-26.04 that may
+  # fail without failing the run. The reusable workflow's own jobs set the
+  # runner, the timeouts and the pinned actions.
+  rust:
+    name: rust
+    permissions:
+      contents: read
+    uses: ComlineProject/.github/.github/workflows/rust-ci.yml@797d473553d7f2fc50895bb2573acb83ac63c7cb # main, no release tag yet
+
+  # The formatter for wasm32: the playground links it through the language
+  # server's analysis library. Building core for wasm32 compiles C for the
+  # target (tree-sitter through rust-sitter-tool), so it needs clang, which
+  # the wasm CI image has (stable 1.99.1 and the wasm32-unknown-unknown
+  # target).
+  wasm:
+    name: wasm32
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container: ghcr.io/comlineproject/ci-wasm@sha256:9e0c4c31b5e8ebf1521f912f693fa3881e95c437d29698ec0925c174869f760b
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: cargo build --lib --target wasm32-unknown-unknown --verbose
