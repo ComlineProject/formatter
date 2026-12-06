@@ -3,7 +3,9 @@
 Formats Comline schemas (`.ids`) and package configs (`.idp`).
 
 Early work: schemas (`.ids`) and package configs (`.idp`) each get a
-default style, with fixed settings. The config file is next.
+default style. A config file (`format.idf` or `comline-format.kdl`, the
+nearest one up from the formatted file) sets indentation, width, blank
+lines, line endings and empty blocks; granular rules are next.
 
 - [docs/design.md](docs/design.md): how it works, what can be configured,
   rule priority, style editions
@@ -13,6 +15,7 @@ default style, with fixed settings. The config file is next.
 ```sh
 cargo test
 cargo run --example fmt -- path/to/file.ids    # the file formatted, checked
+cargo run --example fmt -- --print-config path/to/file.ids   # its config, and where each value came from
 cargo run --example dump -- path/to/file.ids   # tokens and the trivia between them
 ```
 

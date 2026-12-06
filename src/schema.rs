@@ -13,7 +13,7 @@
 
 use crate::doc::Doc;
 use crate::layout::{self, Bracket, Sep};
-use crate::settings::Settings;
+use crate::settings::{EmptyBlocks, Settings};
 use crate::tokens::Tokens;
 
 /// Nodes that each start on a line of their own, inside a block or at the
@@ -144,7 +144,7 @@ fn on_an_argument(annotation: rust_sitter::tree_sitter::Node<'_>) -> bool {
 }
 
 /// The style's rule for the gap before token `next`.
-fn separator(tokens: &Tokens<'_>, marks: &Marks, next: usize) -> Sep {
+fn separator(tokens: &Tokens<'_>, settings: &Settings, marks: &Marks, next: usize) -> Sep {
     let prev = next - 1;
     if marks.in_string[next] {
         return Sep::Verbatim;
@@ -153,7 +153,7 @@ fn separator(tokens: &Tokens<'_>, marks: &Marks, next: usize) -> Sep {
         return Sep::Break { keep_blank_lines: false };
     }
     match (marks.open[prev], marks.close[next]) {
-        (Some(Bracket::Block), Some(Bracket::Block)) => return Sep::None,
+        (Some(Bracket::Block), Some(Bracket::Block)) => return empty_block(settings),
         (Some(Bracket::Block), _) | (_, Some(Bracket::Block)) => {
             return Sep::Break { keep_blank_lines: false }
         }
@@ -194,6 +194,14 @@ fn separator(tokens: &Tokens<'_>, marks: &Marks, next: usize) -> Sep {
     }
 }
 
+/// What goes between the brackets of a block with nothing in it.
+pub(crate) fn empty_block(settings: &Settings) -> Sep {
+    match settings.empty_blocks {
+        EmptyBlocks::Closed => Sep::None,
+        EmptyBlocks::Open => Sep::Break { keep_blank_lines: false },
+    }
+}
+
 /// A token's text for the rules to match: without the line end a `///` line
 /// runs to.
 fn text<'s>(tokens: &Tokens<'s>, index: usize) -> &'s str {
@@ -214,5 +222,5 @@ fn starts_with_word(text: &str) -> bool {
 
 pub fn build(tokens: &Tokens<'_>, settings: &Settings) -> Doc {
     let marks = Marks::of(tokens);
-    layout::build(tokens, settings, &marks.open, &marks.close, |next| separator(tokens, &marks, next))
+    layout::build(tokens, settings, &marks.open, &marks.close, |next| separator(tokens, settings, &marks, next))
 }

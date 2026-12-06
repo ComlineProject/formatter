@@ -2,6 +2,7 @@
 //!
 //! See `docs/design.md` for how it works and `docs/plan.md` for what's next.
 
+pub mod config;
 pub mod doc;
 pub mod gap;
 pub mod layout;

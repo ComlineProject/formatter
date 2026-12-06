@@ -89,10 +89,11 @@ fn broken_after(tokens: &Tokens<'_>, open: usize) -> bool {
 }
 
 /// The style's rule for the gap before token `next`.
-fn separator(tokens: &Tokens<'_>, marks: &Marks, next: usize) -> Sep {
+fn separator(tokens: &Tokens<'_>, settings: &Settings, marks: &Marks, next: usize) -> Sep {
     let prev = next - 1;
     let in_block = !matches!(marks.around[next], Some(Bracket::Group { .. }));
     match (marks.open[prev], marks.close[next]) {
+        (Some(Bracket::Block), Some(Bracket::Block)) => return crate::schema::empty_block(settings),
         (Some(_), Some(_)) => return Sep::None,
         (Some(Bracket::Block), _) | (_, Some(Bracket::Block)) => return Sep::Break { keep_blank_lines: false },
         (Some(Bracket::Group { padded }), _) | (_, Some(Bracket::Group { padded })) => {
@@ -124,5 +125,5 @@ fn text<'s>(tokens: &Tokens<'s>, index: usize) -> &'s str {
 
 pub fn build(tokens: &Tokens<'_>, settings: &Settings) -> Doc {
     let marks = Marks::of(tokens);
-    layout::build(tokens, settings, &marks.open, &marks.close, |next| separator(tokens, &marks, next))
+    layout::build(tokens, settings, &marks.open, &marks.close, |next| separator(tokens, settings, &marks, next))
 }

@@ -1,5 +1,5 @@
-//! The printer's settings. Fixed defaults for now; the config file that sets
-//! them comes later (`docs/config.md`).
+//! What the formatter is run with: the defaults, or what a config file
+//! resolves to ([`crate::config::Config::settings`]).
 
 /// How one level of indentation is written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -24,6 +24,15 @@ impl Newline {
     }
 }
 
+/// How a block with nothing in it is written.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EmptyBlocks {
+    /// `struct A {}`
+    Closed,
+    /// `struct A {` and `}` on lines of their own.
+    Open,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Settings {
     pub indent: Indent,
@@ -36,6 +45,7 @@ pub struct Settings {
     pub newline: Newline,
     /// The most blank lines kept in a row. More are collapsed to this many.
     pub max_blank_lines: usize,
+    pub empty_blocks: EmptyBlocks,
 }
 
 impl Default for Settings {
@@ -46,6 +56,7 @@ impl Default for Settings {
             max_width: 100,
             newline: Newline::Lf,
             max_blank_lines: 1,
+            empty_blocks: EmptyBlocks::Closed,
         }
     }
 }

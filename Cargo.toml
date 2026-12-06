@@ -21,9 +21,13 @@ comline-core = { git = "https://github.com/ComlineProject/core", rev = "1913ed05
 rust-sitter = "0.4.5"
 # Display width of text, for measuring lines against `max_width`.
 unicode-width = "0.2"
+# `comline-format.kdl`, one of the two config formats being tried
+# (`docs/config.md`). KDL 2.0 only.
+kdl = { version = "6.7", default-features = false, features = ["span"] }
 
 [dev-dependencies]
 pretty_assertions = "1.4.0"
+tempfile = "3"
 
 # Local iteration against a sibling `core` checkout — uncomment to build
 # `comline-core` from the working tree instead of the pinned git rev.

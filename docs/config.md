@@ -1,6 +1,30 @@
 # Configuration file
 
-A sketch for comparing options; nothing here is built yet. The decision is
+**Built so far** (`src/config/`):
+- Both candidate formats read to one model, `Config`, so they can't mean
+  different things:
+  - `format.idf` in Comline syntax. It holds only `key = value` lines: the
+    reader puts the grammar's `congregation` header in front of the file
+    before parsing, so no change to core is needed.
+  - `comline-format.kdl` in KDL 2.0, one node per setting.
+- Values resolve in layers (the edition's defaults, then presets, then the
+  file's own settings), and each keeps where it came from.
+  `Config::describe` is what `--print-config` prints.
+- The nearest file wins, and a directory holding both files is an error.
+- Keys so far:
+  - `style_edition`;
+  - presets `indent` (`spaces`, `tabs`), `blank_lines` (`keep`, `collapse`)
+    and `empty_blocks` (`closed`, `open`);
+  - settings `indent_width`, `tab_width`, `max_width`, `max_blank_lines` and
+    `newline` (`lf`, `crlf`).
+- Mistakes are reported with their line and column: an unknown key, a
+  duplicate, an unknown preset, a value out of range, an unknown edition,
+  a syntax error.
+
+Not built yet: granular rules and the role vocabulary they need, so the
+presets bundle settings rather than rules for now; `extends`; `--explain`.
+
+The rest of this file is the design these come from. The decision is
 to use **a file of its own**, not a section of `comline.toml`: formatting
 belongs to a package's sources and should look the same for everyone who
 edits them, while `comline.toml` belongs to whoever consumes the package.

@@ -84,12 +84,19 @@ What's built and what's next. For the reasoning, see [design.md](design.md).
   whitespace-only line, and in `stdlib--comline--config.idp` ten one-line
   `map` entries of 101 to 115 columns broken one key a line.
 
-### M4: configuration
-See [config.md](config.md).
-- The config file: format, name and discovery.
-- The global knobs and `style_edition`.
-- Presets: the base presets, option-preset groups and the layered cascade,
-  plus `--print-config`.
+### M4: configuration (in progress)
+See [config.md](config.md). Done so far:
+- the `Config` model and its layers;
+- both readers (`format.idf`, `comline-format.kdl`) and discovery;
+- three preset groups (`indent`, `blank_lines`, `empty_blocks`) and the
+  plain settings;
+- `--print-config`, in the `fmt` example;
+- tests that both formats read to the same configuration, and of every error.
+
+Still to do:
+- Choose the format, and drop the other reader.
+- Base presets (`comline`, `compact`, ...): complete styles written as a
+  diff against the default.
 - The role vocabulary (`struct.name`, `field.colon`, ...) mapped onto
   grammar node kinds, and the spacing rule table with selectors and
   specificity.
