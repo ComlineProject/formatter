@@ -20,7 +20,8 @@ Whatever the syntax, the same five things:
    because between two equally specific rules the later one wins.
 
 Point 5 decides a lot. A format whose maps are formally unordered can only
-hold ordered rules as a list of records.
+hold ordered rules as a list of records, unless order stops mattering
+([below](#making-rule-order-not-matter)).
 
 ## The same config in each candidate
 
@@ -160,20 +161,70 @@ blank_lines_max = 1
 | Fits the cascade model | ~ | ~ | ✅ | ❌ |
 | Cost to adopt | grammar root in core | new dependency | new parser + tooling | none |
 
-**Recommendation: Comline's own syntax**, with KDL as the fallback if the
-`.idp` grammar can't be stretched cleanly. The deciding factor is that the
-language server and playground support come for free. Every other option
-starts with no editor support at all.
+The two contenders are **Comline's own syntax** and **KDL**:
+
+- **Comline syntax.** Its language server and playground support come free.
+  Its stability is the worry: the grammar is pre-1.0, and a config format
+  shouldn't change under its users. Editions already cover the long run.
+  Changes that break existing files ship in a new edition (core's
+  `edition.rs`), and a formatter config would state its edition like a
+  package does. Until 1.0, though, the risk is real.
+- **KDL.** Its specification is frozen, but only recently: KDL 2.0 broke
+  compatibility with 1.0. Pin the crate and accept only 2.0.
+
+The format can be decided late. The formatter reads its config into one
+format-agnostic `Config` model, and each candidate is a thin reader into it.
+So M4 can prototype both against real configs before choosing.
+
+## Making rule order not matter
+
+TOML's ordering problem disappears if order stops mattering. Two rules in
+the same layer with the same specificity that both cover a gap would be an
+**error**, not a "later wins". The error names both rules and asks for a
+more specific one:
+
+```
+error: `struct.*` and `*.name` both set space_before on struct.name (line 12, line 15)
+  help: add a rule for `struct.name` itself
+```
+
+- **Inside one file**, a rule then means the same thing wherever it's
+  written, and no reader has to count lines to know which rule applies.
+  TOML's `[rules."struct.name"]` form works, and its duplicate-key error
+  covers two rules on one selector.
+- **Between option presets** order goes too. Built-in presets in different
+  groups never set the same gap, and a test checks that. User presets would
+  get the same error as rules.
+- **Layers keep their order.** It's fixed by the format, not by where
+  things are written.
+
+What's lost: the convenience of a broad rule followed by a narrow exception
+of the same specificity. That pattern is rare, because the exception is
+usually more specific anyway, and then it wins on specificity, not order.
+
+This is worth deciding on its own merits, not only for TOML. It's the
+stricter design, and it takes the ordering question off every format.
 
 ## Finding the file
 
-The **nearest** config file wins, searching up from the formatted file's
-directory, as rustfmt does. Files don't merge implicitly: one file is the
-whole config, which keeps "why is this formatted like that?" answerable from
-one place. Sharing goes through an explicit `extends` (later).
+Agreed: the **nearest** config file wins, searching up from the formatted
+file's directory, as rustfmt does. Files don't merge implicitly. One file is
+the whole config, which keeps "why is this formatted like that?" answerable
+from one place. Sharing goes through an explicit `extends` (later).
 
-The file name depends on the format. It also must not be mistaken for a
-package config by the tools that look for `config.idp`.
+Search for one **fixed name**, not any file with the extension. That makes
+the search a simple lookup and leaves the extension free for presets in
+their own files later.
+
+| Format | Name | Why |
+|---|---|---|
+| Comline syntax | `format.idf` | Pairs with `config.idp`, a fixed name in the same family as `.ids` and `.idp`. `.idf` is used elsewhere (EnergyPlus input files, MIDI instrument definitions), but not near Comline. |
+| KDL | `comline-format.kdl` | The `.kdl` extension is what gives editors highlighting, so the name carries the tool's name instead. |
+| TOML | `comline-format.toml` | Same reasoning, like `rustfmt.toml`. |
+
+Editors also choose a language by extension. With `.idf`, the language
+server and the VS Code extension need to know that `.idf` uses the `.idp`
+grammar with a different root and its own keys.
 
 ## Presets
 

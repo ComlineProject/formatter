@@ -63,10 +63,12 @@ See [config.md](config.md).
 
 ## Open questions
 
-- **The config file's format and name.** It's a file of its own, not a
-  `comline.toml` section. The format is still open: Comline's own `.idp`
-  syntax (recommended), KDL, CSS-like or TOML. See
-  [config.md](config.md).
+- **The config file's format.** Comline syntax (`format.idf`) or KDL
+  (`comline-format.kdl`), prototyped side by side over one `Config` model
+  before choosing. See [config.md](config.md).
+- **Rule order:** is a tie between equally specific rules an error instead
+  of "later wins"? That would also bring TOML back
+  ([config.md](config.md#making-rule-order-not-matter)).
 - **The `.idp` grammar's docstrings** are plain comments, while `.ids` has
   them as tokens. Should the formatter treat `//!`/`///` in `.idp`
   specially, for example by keeping them glued to the next assignment?
