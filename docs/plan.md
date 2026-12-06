@@ -37,7 +37,11 @@ What's built and what's next. For the reasoning, see [design.md](design.md).
 ### M3: default style for `.idp`
 
 ### M4: configuration
+See [config.md](config.md).
+- The config file: format, name and discovery.
 - The global knobs and `style_edition`.
+- Presets: the base presets, option-preset groups and the layered cascade,
+  plus `--print-config`.
 - The role vocabulary (`struct.name`, `field.colon`, ...) mapped onto
   grammar node kinds, and the spacing rule table with selectors and
   specificity.
@@ -59,11 +63,10 @@ What's built and what's next. For the reasoning, see [design.md](design.md).
 
 ## Open questions
 
-- **Where the config lives.** A `[format]` section in `comline.toml` would
-  sit beside `[generate]` and be one file to learn. But `comline.toml` is
-  per consumer, and formatting should look the same for every contributor
-  to a package's sources. Another option is a standalone `comline-fmt.toml`
-  found by walking up from the file, like `rustfmt.toml`.
+- **The config file's format and name.** It's a file of its own, not a
+  `comline.toml` section. The format is still open: Comline's own `.idp`
+  syntax (recommended), KDL, CSS-like or TOML. See
+  [config.md](config.md).
 - **The `.idp` grammar's docstrings** are plain comments, while `.ids` has
   them as tokens. Should the formatter treat `//!`/`///` in `.idp`
   specially, for example by keeping them glued to the next assignment?

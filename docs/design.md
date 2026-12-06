@@ -96,8 +96,11 @@ Rules collide in two different ways, and each needs its own mechanism.
 
 **Two rules set the same thing in the same gap**, for example a general
 "one space after `:`" and a specific "no space after `:` in annotations".
-The more specific selector wins. Between equally specific ones, the later
-one in the config wins. This is CSS's cascade, and it is predictable.
+The higher layer wins (edition defaults, base preset, option presets, the
+config's own rules, the command line; see
+[config.md](config.md#layers)). Inside one layer, the more specific
+selector wins, and then the later one. This is CSS's cascade, and it is
+predictable.
 
 **Rules about different things can't all hold**, for example alignment
 against max width. These rules sit in tiers. A lower tier gives way to a

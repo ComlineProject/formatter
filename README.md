@@ -7,6 +7,7 @@ token stream. Layout and printing come next.
 
 - [docs/design.md](docs/design.md): how it works, what can be configured,
   rule priority, style editions
+- [docs/config.md](docs/config.md): the config file, format candidates, presets
 - [docs/plan.md](docs/plan.md): milestones and open questions
 
 ```sh
