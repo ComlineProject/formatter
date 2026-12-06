@@ -108,16 +108,16 @@ Left for later:
 - A hand-kept vocabulary, if the grammar's names prove unstable for
   selectors.
 
-### M5: integrations (in review)
+### M5: integrations ✅
 - The crate is on GitHub (`ComlineProject/formatter`), with CI: the shared
   Rust matrix, a wasm32 build, and lint.
 - Each consumer pins a commit of this crate on its own `comline-core` rev,
   so there's one core and the compiler's grammar. The CLI is on `ab5bc34`
   (core 76c34d8), the language server on `3266040` (core 868e831).
 - `comline fmt [PATH...] [--check | --print-config | --explain]`:
-  ComlineProject/cli#182.
+  ComlineProject/cli#182 (merged).
 - The language server formats with this crate, and with the nearest config
-  file: ComlineProject/language-server#138.
+  file: ComlineProject/language-server#138 (merged).
 - Not yet: range formatting in the language server; the playground (it links
   the language server's analysis library, which now has the formatter, but
   doesn't call it).
