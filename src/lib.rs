@@ -5,6 +5,7 @@
 pub mod baseline;
 pub mod doc;
 pub mod gap;
+pub mod schema;
 pub mod settings;
 pub mod syntax;
 pub mod tokens;
@@ -17,6 +18,10 @@ pub use syntax::{Language, SyntaxError};
 /// refused.
 pub fn format(source: &str, language: Language, settings: &Settings) -> Result<String, SyntaxError> {
     let tokens = tokens::lex(source, language)?;
-    let doc = baseline::build(&tokens, settings);
+    let doc = match language {
+        Language::Schema => schema::build(&tokens, settings),
+        // The package grammar's own style is M3.
+        Language::Package => baseline::build(&tokens, settings),
+    };
     Ok(doc::print(&doc, settings))
 }

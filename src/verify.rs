@@ -2,9 +2,11 @@
 //! "Invariants"): it parses, it has the input's tokens and comments, and
 //! formatting it again changes nothing.
 //!
-//! Whitespace at the end of a token or comment doesn't count: a `///` line
-//! or a `//` comment runs to the end of its line, `\r` of a CRLF file
-//! included, and the formatter trims it.
+//! Whitespace at the end of a token or comment counts only where the
+//! output doesn't end a line with it: a `///` line or a `//` comment runs to
+//! the end of its line, `\r` of a CRLF file included, and the printer trims
+//! line ends. Inside a line it's text, like the space ending ` must be at `
+//! in an f-string.
 
 use crate::settings::Settings;
 use crate::syntax::{Language, SyntaxError};
@@ -42,8 +44,10 @@ pub fn check(input: &str, output: &str, language: Language) -> Result<(), Violat
     let after = lex(output, language).map_err(Violation::Unparsable)?;
 
     for (index, (a, b)) in before.tokens.iter().zip(&after.tokens).enumerate() {
-        let (a_text, b_text) = (before.text(&a.range).trim_end(), after.text(&b.range).trim_end());
-        if a_text != b_text || a.kind != b.kind || a.field != b.field || a.path != b.path {
+        let (a_text, b_text) = (before.text(&a.range), after.text(&b.range));
+        let ends_line = output[b.range.end..].starts_with(['\n', '\r']) || b.range.end == output.len();
+        let same_text = a_text == b_text || (ends_line && a_text.trim_end() == b_text.trim_end());
+        if !same_text || a.kind != b.kind || a.field != b.field || a.path != b.path {
             return Err(Violation::TokenChanged {
                 index,
                 input: describe(a_text, a.kind),
@@ -104,6 +108,14 @@ mod tests {
             let error = check(SOURCE, output, Language::Schema).unwrap_err();
             assert!(matches!(error, Violation::CommentsChanged { .. }), "{error:?}");
         }
+    }
+
+    #[test]
+    fn whitespace_inside_a_string_is_text() {
+        let source = "validator V for u8 {\n    validate {\n        assert(value > 1, f\"at least {value.name}\")\n    }\n}\n";
+        let output = source.replace("least {", "least{");
+        let error = check(source, &output, Language::Schema).unwrap_err();
+        assert!(matches!(error, Violation::TokenChanged { .. }), "{error:?}");
     }
 
     #[test]

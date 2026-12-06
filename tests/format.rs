@@ -55,25 +55,62 @@ fn format(source: &str) -> String {
     format_checked(source, Language::Schema, &Settings::default()).unwrap()
 }
 
+fn format_package(source: &str) -> String {
+    format_checked(source, Language::Package, &Settings::default()).unwrap()
+}
+
 #[test]
-fn indentation_follows_the_brackets() {
+fn a_block_holds_one_item_a_line_whatever_the_source_did() {
     assert_eq!(
-        format("struct A {\nb: u8\n        c: string\n  }\n"),
-        "struct A {\n    b: u8\n    c: string\n}\n"
+        format("struct   A {   b:    u8[max   3]  c :string }"),
+        "struct A {\n    b: u8[max 3]\n    c: string\n}\n"
+    );
+    assert_eq!(format("enum E { X Y }\nstruct Empty {\n}\n"), "enum E {\n    X\n    Y\n}\nstruct Empty {}\n");
+}
+
+#[test]
+fn blank_lines_are_kept_between_items_capped_and_dropped_inside_braces() {
+    assert_eq!(
+        format("\n\n\nstruct A {\n\n\n    b: u8\n\n\n    c: u8\n\n}\n\n\n\nstruct C {\n    d: u8\n}\n\n\n"),
+        "struct A {\n    b: u8\n\n    c: u8\n}\n\nstruct C {\n    d: u8\n}\n"
     );
 }
 
 #[test]
-fn spaces_collapse_and_never_vanish() {
-    assert_eq!(format("struct   A {   b:    u8[max   3]   }"), "struct A { b: u8[max 3] }\n");
+fn docstrings_and_annotations_each_take_a_line_except_on_an_argument() {
+    assert_eq!(
+        format("/// A.\n/// B.\n@deprecated = \"no\" @id = 3 struct A { @validators = [V(min = 1,max = 2)] b: u8 }\n"),
+        "/// A.\n/// B.\n@deprecated = \"no\"\n@id = 3\nstruct A {\n    @validators = [V(min = 1, max = 2)]\n    b: u8\n}\n"
+    );
+    assert_eq!(
+        format("protocol P { function f( @unverified(bounded_size = \"x\") note : string ,b: u8 )->( ) ! E , F ; }"),
+        "protocol P {\n    function f(@unverified(bounded_size = \"x\") note: string, b: u8) -> () ! E, F;\n}\n"
+    );
 }
 
 #[test]
-fn blank_lines_are_capped_and_trimmed_at_the_ends() {
+fn a_group_breaks_one_element_a_line_when_it_doesnt_fit() {
+    let long = "protocol P {\n    function send(subject: string, body: string, recipients: char[max 64][max 16], sent_at: u64) -> u64;\n}\n";
     assert_eq!(
-        format("\n\n\nstruct A {\n\n\n    b: u8\n}\n\n\n\nstruct C {\n    d: u8\n}\n\n\n"),
-        "struct A {\n\n    b: u8\n}\n\nstruct C {\n    d: u8\n}\n"
+        format(long),
+        "protocol P {\n    function send(\n        subject: string,\n        body: string,\n        recipients: char[max 64][max 16],\n        sent_at: u64\n    ) -> u64;\n}\n"
     );
+    // And joins back up when it does.
+    assert_eq!(format("use a::{\n    B,\n    C\n}\n"), "use a::{B, C}\n");
+}
+
+#[test]
+fn dictionaries_are_padded_and_unions_space_their_members() {
+    assert_eq!(
+        format("@unverified = {schema_agreement = \"x\"}\nprotocol P {\n    function f() -> union( u8   string );\n}\n"),
+        "@unverified = { schema_agreement = \"x\" }\nprotocol P {\n    function f() -> union(u8 string);\n}\n"
+    );
+}
+
+#[test]
+fn an_f_string_is_text() {
+    let source = "validator V for u8 {\n    validate {\n        assert(value > 1, f\"{value.name}  is  {params.min} \")\n    }\n}\n";
+    assert_eq!(format(source), source);
 }
 
 #[test]
@@ -85,6 +122,15 @@ fn comments_keep_their_line_and_take_the_indentation() {
 }
 
 #[test]
+fn a_line_comment_breaks_a_group_and_a_block_comment_stays_inline() {
+    assert_eq!(
+        format("protocol P {\n    function f(a: u8, // why\n b: u8);\n}\n"),
+        "protocol P {\n    function f(\n        a: u8, // why\n        b: u8\n    );\n}\n"
+    );
+    assert_eq!(format("struct A /* x */ {\n    b: u8\n}\n"), "struct A /* x */ {\n    b: u8\n}\n");
+}
+
+#[test]
 fn trailing_whitespace_goes_even_inside_comments() {
     assert_eq!(format("/// Doc.   \n// c  \nstruct A {\n    b: u8\n}\n"), "/// Doc.\n// c\nstruct A {\n    b: u8\n}\n");
 }
@@ -93,4 +139,13 @@ fn trailing_whitespace_goes_even_inside_comments() {
 fn an_empty_file_stays_empty() {
     assert_eq!(format(""), "");
     assert_eq!(format("\n\n  \n"), "");
+}
+
+#[test]
+fn a_package_keeps_its_lines_with_indentation_and_spacing_normalised() {
+    // The baseline layout, until the `.idp` style (M3).
+    assert_eq!(
+        format_package("\ncongregation   p\nx  =  1\n\n\n\ny = {\n        a = 1\n  }\n"),
+        "congregation p\nx = 1\n\ny = {\n    a = 1\n}\n"
+    );
 }

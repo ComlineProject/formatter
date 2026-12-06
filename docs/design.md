@@ -26,10 +26,16 @@ source ──parse──▶ tree-sitter tree ──lex──▶ tokens + gaps �
      real tokens (`DocLine`) and `//!` is a comment. In `.idp`, both are
      comments.
 3. **Build** a layout document (Wadler/Prettier style: `text`, `line`,
-   `softline`, `hardline`, `indent`, `group`). There is one builder per node
-   kind. Every gap between two tokens asks the style rules what goes there.
+   `softline`, `hardline`, `indent`, `group`). There are no per-construct
+   builders. The tree marks each token: whether it starts an item, ends a
+   line prefix, or opens or closes a block or a group. Then every gap between
+   two tokens asks the style's rules what goes there, from those marks and
+   the two tokens. That rule table is what the config will expose.
    Comments in a gap are attached: a comment on the same line as the token
    before it trails that token, and any other comment leads the next one.
+   They keep their line whatever the rule said, and a line comment always
+   ends its line. Tokens are written exactly as they are. Only `///` lines
+   and comments lose the trailing whitespace at a line end.
 4. **Print** it, choosing where groups break for the configured width.
 
 ## What can be configured

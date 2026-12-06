@@ -66,6 +66,9 @@ impl Trivia {
 #[derive(Debug, Clone)]
 pub struct Tokens<'source> {
     pub source: &'source str,
+    /// The tree the tokens are the leaves of, for what a builder asks of the
+    /// nodes above them.
+    pub tree: Tree,
     pub tokens: Vec<Token>,
     pub gaps: Vec<Vec<Trivia>>,
 }
@@ -73,6 +76,13 @@ pub struct Tokens<'source> {
 impl<'source> Tokens<'source> {
     pub fn text(&self, range: &Range<usize>) -> &'source str {
         &self.source[range.clone()]
+    }
+
+    /// The tokens within `range`, as indices: empty if there are none.
+    pub fn within(&self, range: Range<usize>) -> Range<usize> {
+        let first = self.tokens.partition_point(|t| t.range.start < range.start);
+        let end = self.tokens.partition_point(|t| t.range.start < range.end);
+        first..end.max(first)
     }
 
     /// The source rebuilt from the tokens and the gaps, which is the source
@@ -97,7 +107,7 @@ pub fn lex(source: &str, language: Language) -> Result<Tokens<'_>, SyntaxError> 
     let tree = syntax::parse(source, language)?;
     let (tokens, comments) = leaves(&tree);
     let gaps = gaps(source, &tokens, comments)?;
-    Ok(Tokens { source, tokens, gaps })
+    Ok(Tokens { source, tree, tokens, gaps })
 }
 
 /// The tree's tokens and comments, each in document order, found without

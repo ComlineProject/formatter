@@ -34,7 +34,7 @@ pub fn build(tokens: &Tokens<'_>, settings: &Settings) -> Doc {
         }
         let frame = current(&mut frames);
         frame.extend(separator(gap.before_token, at_start, settings));
-        frame.push(Doc::text(text));
+        frame.push(if token.kind == "DocLine_text" { Doc::text(text) } else { Doc::verbatim(text) });
         if is_open(text) {
             frames.push(vec![]);
         }

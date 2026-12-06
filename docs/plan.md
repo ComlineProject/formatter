@@ -36,19 +36,39 @@ What's built and what's next. For the reasoning, see [design.md](design.md).
   settings, and CRLF copies of the corpus format the same as LF.
 - `examples/fmt.rs`: formats a file, checked.
 
-### M2: default style for `.ids`
-- A builder for every declaration: `use`, `const`, `struct`, `enum`,
-  `protocol`, `error`, `settings`, `validator`, type alias, and annotations
-  and docstrings on each. Builders replace `baseline`, declaration by
-  declaration.
-- Builders walk the tree, so either they don't recurse or the formatter caps
-  depth like core's `parse_schema` (`MAX_SYNTAX_DEPTH`). The lexer and
-  printer don't recurse.
-- Continuation lines in calls: aligned under the open paren, or one indent?
-  This is a default the config will expose.
-- `format(source, language, &Config) -> Result<String, Error>`.
-- Corpus tests: the invariants on every file, plus snapshot tests of the
-  output.
+### M2: default style for `.ids` ✅
+- `schema`: the style as marks on tokens plus a rule per gap (design.md,
+  step 3), not one builder per construct. It covers the whole grammar:
+  - items one per line;
+  - `///` lines and annotations on their own lines, except annotations on
+    an argument;
+  - blocks always broken;
+  - groups (`f(...)`, `[...]` and `{ ... }` in annotations, `use a::{...}`,
+    `union(...)`) flat when they fit, otherwise one element per line;
+  - f-strings left as they are.
+
+  The walk over the tree doesn't recurse.
+- Style decisions, all defaults for the config to expose:
+  - empty blocks are `{}`;
+  - blank lines between items are kept (capped), and dropped after `{` and
+    before `}`;
+  - a call that doesn't fit puts one argument per line, rather than aligning
+    under the open paren;
+  - annotation dictionaries are padded (`{ a = 1 }`), imports aren't
+    (`::{A, B}`).
+- Over the corpus, 20 of 25 schemas come out unchanged. The other 5:
+  - two `struct X {\n}` become `{}`;
+  - a leading blank line goes;
+  - a 102-column annotation dictionary breaks;
+  - `validators.ids` joins asserts that fit in 100 columns and breaks those
+    that don't.
+- `Doc::Verbatim` writes tokens untrimmed. An f-string's text can end in a
+  space or hold a line break, and trimming it changed the message. `verify`
+  now counts trailing whitespace except where a token ends a line.
+- `tests/robustness.rs`: a block comment, a line comment or blank lines
+  before every token of every corpus file (`.idp` too), each checked against
+  the invariants. 2,400 cases by default, and all 9,668 with
+  `cargo test --release -- --ignored`.
 
 ### M3: default style for `.idp`
 

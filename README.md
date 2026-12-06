@@ -2,9 +2,10 @@
 
 Formats Comline schemas (`.ids`) and package configs (`.idp`).
 
-Early work: it formats every file, but with a baseline layout that keeps
-the author's line breaks and normalises indentation, spacing, blank lines
-and line ends. Per-declaration layout comes next.
+Early work: schemas (`.ids`) get the default style. Package configs
+(`.idp`) still get a baseline layout that keeps the author's line breaks
+and normalises indentation, spacing, blank lines and line ends; their own
+style is next.
 
 - [docs/design.md](docs/design.md): how it works, what can be configured,
   rule priority, style editions

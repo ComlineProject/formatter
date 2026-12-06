@@ -24,6 +24,11 @@ pub enum Doc {
     /// comment's) is written as the configured newline. Lines after the
     /// first keep their own indentation.
     Text(String),
+    /// Text written exactly: a token, whose whitespace and line breaks are
+    /// part of what it says (a string literal's or an f-string's text).
+    /// Measured like [`Doc::Text`], but nothing in it is trimmed, then or
+    /// when the line it ends on is.
+    Verbatim(String),
     /// A space when its group is flat, a line break when it's broken.
     Line,
     /// Nothing when its group is flat, a line break when it's broken.
@@ -43,6 +48,10 @@ pub enum Doc {
 impl Doc {
     pub fn text(text: impl Into<String>) -> Doc {
         Doc::Text(text.into())
+    }
+
+    pub fn verbatim(text: impl Into<String>) -> Doc {
+        Doc::Verbatim(text.into())
     }
 
     pub fn indent(doc: Doc) -> Doc {
@@ -80,11 +89,14 @@ struct Printer<'s> {
     pending_indent: Option<usize>,
     /// The widest line printed so far, for [`Doc::Choice`].
     widest: usize,
+    /// How much of `out` ends a [`Doc::Verbatim`]: a line end doesn't trim
+    /// back into it.
+    kept: usize,
 }
 
 impl<'s> Printer<'s> {
     fn new(settings: &'s Settings) -> Self {
-        Printer { settings, out: String::new(), column: 0, pending_indent: None, widest: 0 }
+        Printer { settings, out: String::new(), column: 0, pending_indent: None, widest: 0, kept: 0 }
     }
 
     fn run<'d>(&mut self, mut stack: Vec<Command<'d>>) {
@@ -92,6 +104,7 @@ impl<'s> Printer<'s> {
         while let Some((level, mode, doc)) = stack.pop() {
             match doc {
                 Doc::Text(text) => self.write(text),
+                Doc::Verbatim(text) => self.write_verbatim(text),
                 Doc::Line if mode == Mode::Flat => self.write(" "),
                 Doc::SoftLine if mode == Mode::Flat => {}
                 Doc::Line | Doc::SoftLine | Doc::HardLine => self.newline(level),
@@ -140,7 +153,7 @@ impl<'s> Printer<'s> {
                 return true;
             };
             match doc {
-                Doc::Text(text) => {
+                Doc::Text(text) | Doc::Verbatim(text) => {
                     let first_line = text.split('\n').next().unwrap_or_default();
                     room -= self.width(first_line) as isize;
                     if room < 0 {
@@ -186,6 +199,25 @@ impl<'s> Printer<'s> {
         }
     }
 
+    fn write_verbatim(&mut self, text: &str) {
+        if text.is_empty() {
+            return;
+        }
+        if let Some(level) = self.pending_indent.take() {
+            self.write_indent(level);
+        }
+        self.out.push_str(text);
+        self.kept = self.out.len();
+        match text.rsplit_once('\n') {
+            Some((before, last)) => {
+                let widest = before.split('\n').map(|line| self.width(line)).max().unwrap_or(0);
+                self.widest = self.widest.max(self.column + widest);
+                self.column = self.width(last);
+            }
+            None => self.column += self.width(text),
+        }
+    }
+
     fn newline(&mut self, level: usize) {
         self.end_line(self.settings.newline.as_str());
         self.pending_indent = Some(level);
@@ -195,7 +227,7 @@ impl<'s> Printer<'s> {
     /// (a comment's `\r`, a space before a break) or an indentation with
     /// nothing after it.
     fn end_line(&mut self, newline: &str) {
-        let trimmed = self.out.trim_end_matches([' ', '\t', '\r']).len();
+        let trimmed = self.out[self.kept..].trim_end_matches([' ', '\t', '\r']).len() + self.kept;
         self.out.truncate(trimmed);
         self.widest = self.widest.max(self.column);
         self.out.push_str(newline);
@@ -301,6 +333,12 @@ mod tests {
         let settings = Settings { newline: Newline::Crlf, ..Settings::default() };
         let doc = concat([text("/* a  \r\n   b */"), Doc::HardLine, text("c")]);
         assert_eq!(print(&doc, &settings), "/* a\r\n   b */\r\nc");
+    }
+
+    #[test]
+    fn verbatim_text_is_never_trimmed() {
+        let doc = concat([Doc::verbatim("a  \n  b  "), Doc::HardLine, text("c  "), Doc::HardLine]);
+        assert_eq!(print(&doc, &width(80)), "a  \n  b  \nc\n");
     }
 
     #[test]
