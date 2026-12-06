@@ -77,7 +77,8 @@ fn value(value: &IdpValue) -> Value {
         IdpValue::Boolean(b) => Value::Bool(matches!(b, BooleanLiteral::True)),
         IdpValue::List(_) => Value::Other("a list"),
         IdpValue::Dictionary(_) => Value::Other("a dictionary"),
-        IdpValue::Variable(_) | IdpValue::Namespaced(_) | IdpValue::Hop(_) => Value::Other("a path"),
+        // Paths, and whatever the grammar adds: none is a setting.
+        _ => Value::Other("a path"),
     }
 }
 

@@ -13,9 +13,12 @@ path = "src/lib.rs"
 [dependencies]
 # The grammars: `.ids` and `.idp` parse with core's own tree-sitter languages,
 # so the formatter never disagrees with the compiler about what a file says.
-# By git rev, like the rest of the tree. Local iteration: uncomment the
-# `[patch]` below onto a sibling `core` checkout.
-comline-core = { git = "https://github.com/ComlineProject/core", rev = "1913ed05a97e8807d546d09b23bf2f6dd3122f6b" }
+# By git rev, like the rest of the tree, and the same rev as the CLI and
+# the language server: they link this crate beside their own `comline-core`,
+# and one rev means one copy of core and one grammar, the compiler's. Bump it
+# with theirs. Local iteration: uncomment the `[patch]` below onto a sibling
+# `core` checkout.
+comline-core = { git = "https://github.com/ComlineProject/core", rev = "868e8310e33df317e3cba4f76b81fbcd8639c1c2" }
 # The raw tree-sitter tree (`rust_sitter::tree_sitter`), comments and all:
 # core's typed AST drops them.
 rust-sitter = "0.4.5"
