@@ -142,10 +142,27 @@ fn an_empty_file_stays_empty() {
 }
 
 #[test]
-fn a_package_keeps_its_lines_with_indentation_and_spacing_normalised() {
-    // The baseline layout, until the `.idp` style (M3).
+fn a_package_has_one_entry_a_line() {
     assert_eq!(
-        format_package("\ncongregation   p\nx  =  1\n\n\n\ny = {\n        a = 1\n  }\n"),
-        "congregation p\nx = 1\n\ny = {\n    a = 1\n}\n"
+        format_package("\ncongregation   p\nx  =  1   y=2\n\n\n\nz = \"a\"\n"),
+        "congregation p\nx = 1\ny = 2\n\nz = \"a\"\n"
     );
+}
+
+#[test]
+fn a_dictionary_or_list_stays_broken_where_its_author_broke_it() {
+    let source = "congregation p\na = {\n    b = { c = 1   d = [1,2] }\n}\ne = [\n    \"x\" ,\n\n    \"y\"\n]\n";
+    assert_eq!(
+        format_package(source),
+        "congregation p\na = {\n    b = { c = 1 d = [1, 2] }\n}\ne = [\n    \"x\",\n\n    \"y\"\n]\n"
+    );
+    assert_eq!(format_package("congregation p\na = { b = {\n} }\n"), "congregation p\na = { b = {} }\n");
+}
+
+#[test]
+fn a_dictionary_that_doesnt_fit_breaks_and_then_stays_broken() {
+    let long = "congregation p\nmap = { rust = { type = \"comline_runtime::handshake::comline2::Comline2Handshake\" package = \"comline-runtime\" } }\n";
+    let broken = "congregation p\nmap = {\n    rust = {\n        type = \"comline_runtime::handshake::comline2::Comline2Handshake\"\n        package = \"comline-runtime\"\n    }\n}\n";
+    assert_eq!(format_package(long), broken);
+    assert_eq!(format_package(broken), broken);
 }

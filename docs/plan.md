@@ -70,7 +70,19 @@ What's built and what's next. For the reasoning, see [design.md](design.md).
   the invariants. 2,400 cases by default, and all 9,668 with
   `cargo test --release -- --ignored`.
 
-### M3: default style for `.idp`
+### M3: default style for `.idp` ✅
+- `layout`: the engine from M2 (brackets, a rule per gap, comments), shared
+  by both languages' styles now; `schema` and `package` each give only their
+  marks and rules. `baseline` is gone.
+- `package`: `congregation name`, one `key = value` a line. A dictionary or
+  list stays broken if its author put a line break right after its opening
+  bracket (Prettier's rule for objects); otherwise it's flat when it fits
+  and broken when it doesn't, and then stays broken. Flat, dictionaries are
+  padded (`{ a = 1 }`) and lists aren't (`[a, b]`). Blank lines between
+  entries are kept (capped).
+- Over the corpus, 19 of 21 configs come out unchanged. The other 2: a
+  whitespace-only line, and in `stdlib--comline--config.idp` ten one-line
+  `map` entries of 101 to 115 columns broken one key a line.
 
 ### M4: configuration
 See [config.md](config.md).
