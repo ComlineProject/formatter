@@ -108,13 +108,19 @@ Left for later:
 - A hand-kept vocabulary, if the grammar's names prove unstable for
   selectors.
 
-### M5: integrations
-- `comline fmt` / `comline fmt --check` in the CLI.
-- The language server's formatting handler. It's currently `basic_format`,
-  brace-depth re-indentation; it should call this crate instead, including
-  range formatting.
-- The playground. The LSP's analysis library already builds for
-  `wasm32-unknown-unknown` with core's parser, so this crate should too.
+### M5: integrations (in review)
+- The crate is on GitHub (`ComlineProject/formatter`), with CI: the shared
+  Rust matrix, a wasm32 build, and lint.
+- Each consumer pins a commit of this crate on its own `comline-core` rev,
+  so there's one core and the compiler's grammar. The CLI is on `ab5bc34`
+  (core 76c34d8), the language server on `3266040` (core 868e831).
+- `comline fmt [PATH...] [--check | --print-config | --explain]`:
+  ComlineProject/cli#182.
+- The language server formats with this crate, and with the nearest config
+  file: ComlineProject/language-server#138.
+- Not yet: range formatting in the language server; the playground (it links
+  the language server's analysis library, which now has the formatter, but
+  doesn't call it).
 
 ### M6: fuzzing
 - Random configs × corpus, checking the invariants. Also format core's fuzz
