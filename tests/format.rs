@@ -161,8 +161,8 @@ fn a_dictionary_or_list_stays_broken_where_its_author_broke_it() {
 
 #[test]
 fn a_dictionary_that_doesnt_fit_breaks_and_then_stays_broken() {
-    let long = "congregation p\nmap = { rust = { type = \"comline_runtime::handshake::comline2::Comline2Handshake\" package = \"comline-runtime\" } }\n";
-    let broken = "congregation p\nmap = {\n    rust = {\n        type = \"comline_runtime::handshake::comline2::Comline2Handshake\"\n        package = \"comline-runtime\"\n    }\n}\n";
+    let long = "congregation p\nmap = { rust = { type = \"comline_runtime::handshake::v2::Handshake2\" package = \"comline-runtime\" } typescript = { type = \"Handshake2\" package = \"@comline/runtime\" } }\n";
+    let broken = "congregation p\nmap = {\n    rust = { type = \"comline_runtime::handshake::v2::Handshake2\" package = \"comline-runtime\" }\n    typescript = { type = \"Handshake2\" package = \"@comline/runtime\" }\n}\n";
     assert_eq!(format_package(long), broken);
     assert_eq!(format_package(broken), broken);
 }

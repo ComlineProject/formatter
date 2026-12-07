@@ -175,12 +175,12 @@ dependencies = [
 [[package]]
 name = "comline-catalog"
 version = "0.11.0"
-source = "git+https://github.com/ComlineProject/specification?rev=8cc46d3fa3f1403d022965a6966271a3067f0b39#8cc46d3fa3f1403d022965a6966271a3067f0b39"
+source = "git+https://github.com/ComlineProject/specification?rev=14b33618fccc9fa0115584756cab8a2a21223c85#14b33618fccc9fa0115584756cab8a2a21223c85"
 
 [[package]]
 name = "comline-core"
 version = "0.1.0"
-source = "git+https://github.com/ComlineProject/core?rev=2a8d99759fc956ce34c7eb9e45d0822e3cc30b04#2a8d99759fc956ce34c7eb9e45d0822e3cc30b04"
+source = "git+https://github.com/ComlineProject/core?rev=bce5f3af11664e1869821ee0bac7c447b0d7fa3e#bce5f3af11664e1869821ee0bac7c447b0d7fa3e"
 dependencies = [
  "ariadne",
  "blake3",
@@ -211,7 +211,7 @@ dependencies = [
 [[package]]
 name = "comline-core-stdlib"
 version = "0.1.0"
-source = "git+https://github.com/ComlineProject/core?rev=2a8d99759fc956ce34c7eb9e45d0822e3cc30b04#2a8d99759fc956ce34c7eb9e45d0822e3cc30b04"
+source = "git+https://github.com/ComlineProject/core?rev=bce5f3af11664e1869821ee0bac7c447b0d7fa3e#bce5f3af11664e1869821ee0bac7c447b0d7fa3e"
 
 [[package]]
 name = "comline-formatter"
@@ -228,7 +228,7 @@ dependencies = [
 [[package]]
 name = "comline-ir-formats"
 version = "0.0.0"
-source = "git+https://github.com/ComlineProject/core?rev=2a8d99759fc956ce34c7eb9e45d0822e3cc30b04#2a8d99759fc956ce34c7eb9e45d0822e3cc30b04"
+source = "git+https://github.com/ComlineProject/core?rev=bce5f3af11664e1869821ee0bac7c447b0d7fa3e#bce5f3af11664e1869821ee0bac7c447b0d7fa3e"
 dependencies = [
  "ciborium",
  "serde",
