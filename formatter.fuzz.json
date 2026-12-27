@@ -1,0 +1,21 @@
+{
+  "commit": "a7f329e19de850851465f66779aa47f3cc3877d2",
+  "date": "2026-12-27T22:30:53Z",
+  "proptest": null,
+  "run": "https://github.com/ComlineProject/formatter/actions/runs/52179552619",
+  "targets": {
+    "config": {
+      "corpus": 2810,
+      "executions": 356895,
+      "findings": 0,
+      "seconds": 603
+    },
+    "format": {
+      "corpus": 1405,
+      "executions": 240572,
+      "findings": 0,
+      "seconds": 616
+    }
+  },
+  "toolchain": "rustc 1.102.0-nightly (ac8310ba6 2026-11-09)"
+}
