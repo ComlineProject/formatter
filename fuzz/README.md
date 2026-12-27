@@ -2,8 +2,11 @@
 
 [cargo-fuzz](https://github.com/rust-fuzz/cargo-fuzz) targets, run by CI
 (`.github/workflows/fuzz.yml`): a minute each on a pull request that touches
-the formatter, ten minutes each nightly on every core, with an issue opened on
-a failure. This crate is outside the formatter's build and needs nightly.
+the formatter, ten minutes each on every core on a push to `master` that does,
+and nightly, with an issue opened on a failure. The push's results are
+published to the `reports` branch, for the
+[Observatory](https://comlineproject.github.io/observatory/). This crate is
+outside the formatter's build and needs nightly.
 
 | Target | Input | What it checks |
 |---|---|---|
