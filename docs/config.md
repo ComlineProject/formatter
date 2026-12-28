@@ -334,7 +334,7 @@ The user's rule wins. This is CSS's cascade layers: **layer first, then
 specificity, then order**. From lowest to highest:
 
 1. the style edition's defaults
-2. a file this one `extends` (all of it, its own layers flattened)
+2. a file this one `extends` (all of it, its own layers in this same order)
 3. presets
 4. the file's own settings and granular rules
 5. command-line overrides (not built)

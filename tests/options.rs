@@ -162,6 +162,61 @@ mod extends {
         assert!(config.describe().contains("// extended from "), "{}", config.describe());
     }
 
+    /// Text for the rules below to change, and a config's formatting of it.
+    fn formatted(path: &Path) -> String {
+        let source = "@id = 3\nstruct User {\n    @validators = [Range(min = 1)]\n    name: string\n}\n";
+        format_checked(source, Language::Schema, &Config::load(path).unwrap().settings()).unwrap()
+    }
+
+    #[test]
+    fn a_file_that_only_extends_another_formats_as_it_does() {
+        let dir = tempfile::tempdir().unwrap();
+        // Each has a rule of its own over one of a preset's.
+        for (name, base) in [
+            ("a broader one", "annotations = tight\nrules = {\n    eq = { space_before = 2 space_after = 2 }\n}\n"),
+            ("same selector", "colons = around\nrules = {\n    colon = { space_before = 0 space_after = 2 }\n}\n"),
+            ("the other side", "colons = around\nrules = {\n    colon = { space_after = 2 }\n}\n"),
+        ] {
+            let base = write(dir.path(), &format!("{name}/format.idf"), base);
+            let once = write(dir.path(), &format!("{name}/once/format.idf"), "extends = \"../format.idf\"\n");
+            let twice = write(dir.path(), &format!("{name}/twice/{KDL_FILE}"), "extends \"../once/format.idf\"\n");
+            let expected = formatted(&base);
+            assert_ne!(expected, format_checked(&expected, Language::Schema, &Default::default()).unwrap(), "{name}");
+            assert_eq!(formatted(&once), expected, "{name}");
+            assert_eq!(formatted(&twice), expected, "{name}, twice");
+        }
+    }
+
+    #[test]
+    fn a_files_preset_and_rules_go_over_all_it_extends() {
+        let dir = tempfile::tempdir().unwrap();
+        write(dir.path(), "format.idf", "rules = {\n    field::colon = { space_before = 3 space_after = 3 }\n}\n");
+        let preset = write(dir.path(), "a/format.idf", "extends = \"../format.idf\"\ncolons = around\n");
+        assert!(formatted(&preset).contains("name :   string"), "{}", formatted(&preset));
+        let rule = write(dir.path(), "a/b/format.idf", "extends = \"../format.idf\"\nrules = {\n    colon = { space_before = 0 space_after = 2 }\n}\n");
+        assert!(formatted(&rule).contains("name:  string"), "{}", formatted(&rule));
+    }
+
+    #[test]
+    fn a_rule_written_twice_is_about_the_file_it_is_in() {
+        let dir = tempfile::tempdir().unwrap();
+        // Places in this one that the file below doesn't have, or that are
+        // inside a character of it.
+        let base = "// \u{e9}\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}\u{e9}\ncolons = around\nrules = {\n    colon = { space_after = 2 }\n}\n";
+        write(dir.path(), "format.idf", base);
+        for padding in 0..4 {
+            let text = format!("extends = \"../format.idf\"\n// {}{}\n", "x".repeat(padding), "\u{e9}".repeat(40));
+            let extending = write(dir.path(), "a/format.idf", &text);
+            assert!(Config::load(&extending).is_ok(), "{:?}", Config::load(&extending));
+        }
+
+        // The same selector as the other file's is fine, but not twice here.
+        let twice = "extends = \"../format.idf\"\nrules = {\n    colon = { space_after = 1 }\n    colon = { space_after = 3 }\n}\n";
+        let error = Config::load(&write(dir.path(), "a/format.idf", twice)).unwrap_err();
+        assert_eq!(error.at, Some((4, 5)));
+        assert!(error.message.ends_with("written twice; first on line 3"), "{error}");
+    }
+
     #[test]
     fn a_cycle_or_a_mismatched_edition_is_refused() {
         let dir = tempfile::tempdir().unwrap();

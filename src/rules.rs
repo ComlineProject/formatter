@@ -87,7 +87,7 @@ pub struct SpaceRule {
     pub before: Option<usize>,
     pub after: Option<usize>,
     /// Its layer: a higher one wins.
-    pub rank: u8,
+    pub rank: usize,
     /// Where it was written, for an error: `format.idf:4:5`.
     pub origin: String,
 }
@@ -316,7 +316,7 @@ pub fn spaces(tokens: &Tokens<'_>, rules: &[SpaceRule]) -> Result<Vec<Option<App
     }
 
     // For each gap, the rules setting it: (rank, specificity, spaces, rule).
-    let mut candidates: Vec<Vec<(u8, u8, usize, usize)>> = vec![vec![]; n];
+    let mut candidates: Vec<Vec<(usize, u8, usize, usize)>> = vec![vec![]; n];
     for slot in slots(tokens) {
         for (r, rule) in rules.iter().enumerate() {
             let matches = rule.selector.slot == slot.slot
