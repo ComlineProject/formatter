@@ -20,6 +20,9 @@
 //! then the more specific selector (`kind.slot` over `slot`). Two rules left
 //! after that which disagree are an error naming both: the file has to say
 //! which it means, rather than the order it's written in deciding.
+//!
+//! A preset that is the style's own spacing asks for that ([`Spaces::Style`]):
+//! it wins a gap as any rule does, and the gap is then as if no rule set it.
 
 use std::collections::BTreeSet;
 use std::fmt;
@@ -80,12 +83,30 @@ impl fmt::Display for Selector {
     }
 }
 
+/// What a rule asks of a gap.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Spaces {
+    /// This many spaces.
+    Exactly(usize),
+    /// What the style puts there, whatever a lower layer asks for.
+    Style,
+}
+
+impl fmt::Display for Spaces {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Spaces::Exactly(n) => write!(f, "{n}"),
+            Spaces::Style => write!(f, "style"),
+        }
+    }
+}
+
 /// A rule, ready to apply.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SpaceRule {
     pub selector: Selector,
-    pub before: Option<usize>,
-    pub after: Option<usize>,
+    pub before: Option<Spaces>,
+    pub after: Option<Spaces>,
     /// Its layer: a higher one wins.
     pub rank: usize,
     /// Where it was written, for an error: `format.idf:4:5`.
@@ -307,7 +328,7 @@ pub struct Applied {
 }
 
 /// The rule winning each gap, by the index of the token after it: `None`
-/// where no rule applies.
+/// where no rule applies, or the one that wins leaves it to the style.
 pub fn spaces(tokens: &Tokens<'_>, rules: &[SpaceRule]) -> Result<Vec<Option<Applied>>, RuleConflict> {
     let n = tokens.tokens.len();
     let mut spaces = vec![None; n];
@@ -316,7 +337,7 @@ pub fn spaces(tokens: &Tokens<'_>, rules: &[SpaceRule]) -> Result<Vec<Option<App
     }
 
     // For each gap, the rules setting it: (rank, specificity, spaces, rule).
-    let mut candidates: Vec<Vec<(usize, u8, usize, usize)>> = vec![vec![]; n];
+    let mut candidates: Vec<Vec<(usize, u8, Spaces, usize)>> = vec![vec![]; n];
     for slot in slots(tokens) {
         for (r, rule) in rules.iter().enumerate() {
             let matches = rule.selector.slot == slot.slot
@@ -345,7 +366,9 @@ pub fn spaces(tokens: &Tokens<'_>, rules: &[SpaceRule]) -> Result<Vec<Option<App
             };
             return Err(RuleConflict { at: tokens.tokens[gap].range.start, first: describe(*first), second: describe(*other) });
         }
-        spaces[gap] = Some(Applied { spaces: *value, rule: *first });
+        if let Spaces::Exactly(value) = *value {
+            spaces[gap] = Some(Applied { spaces: value, rule: *first });
+        }
     }
     Ok(spaces)
 }

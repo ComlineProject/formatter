@@ -130,6 +130,17 @@ fn every_option_at_once_keeps_the_corpus_within_the_invariants() {
     }
 }
 
+#[test]
+fn a_default_preset_alone_changes_nothing() {
+    for rest in ["", "\nfields = aligned", "\nrules = {\n    colon = { space_after = 2 }\n}"] {
+        let (named, without) = (settings(&format!("annotations = spaced\ncolons = after{rest}")), settings(rest));
+        let rules = |settings: &Settings| settings.rules.iter().map(|r| (r.selector.clone(), r.before, r.after)).collect::<Vec<_>>();
+        assert_eq!(rules(&named), rules(&without), "{rest}");
+        // Everything else, without the rules: they say which line they're on.
+        assert_eq!(Settings { rules: vec![], ..named }, Settings { rules: vec![], ..without }, "{rest}");
+    }
+}
+
 mod extends {
     use super::*;
     use pretty_assertions::assert_eq;
@@ -195,6 +206,62 @@ mod extends {
         assert!(formatted(&preset).contains("name :   string"), "{}", formatted(&preset));
         let rule = write(dir.path(), "a/b/format.idf", "extends = \"../format.idf\"\nrules = {\n    colon = { space_before = 0 space_after = 2 }\n}\n");
         assert!(formatted(&rule).contains("name:  string"), "{}", formatted(&rule));
+    }
+
+    #[test]
+    fn a_default_preset_goes_over_all_it_extends() {
+        let dir = tempfile::tempdir().unwrap();
+        let defaults = write(dir.path(), "defaults/format.idf", "");
+        for (base, own, same_as) in [
+            ("colons = around", "colons = after", ""),
+            ("annotations = tight", "annotations = spaced", ""),
+            // Rules, of a more specific selector or of the slot next to it.
+            ("rules = {\n    field::colon = { space_before = 3 }\n}", "colons = after", ""),
+            ("rules = {\n    field::name = { space_after = 3 }\n}", "colons = after", ""),
+            ("rules = {\n    eq = { space_before = 2 space_after = 2 }\n}", "annotations = spaced", ""),
+            // Only the gaps the preset is about.
+            ("annotations = tight\ncolons = around", "colons = after", "annotations = tight"),
+            (
+                "rules = {\n    colon = { space_before = 2 space_after = 2 }\n}",
+                "colons = after",
+                "rules = {\n    colon = { space_after = 2 }\n}",
+            ),
+            // The file's own rule is still over its preset.
+            (
+                "colons = around",
+                "colons = after\nrules = {\n    colon = { space_before = 2 }\n}",
+                "rules = {\n    colon = { space_before = 2 }\n}",
+            ),
+        ] {
+            let base_path = write(dir.path(), "format.idf", &format!("{base}\n"));
+            let once = write(dir.path(), "once/format.idf", &format!("extends = \"../format.idf\"\n{own}\n"));
+            let twice = write(dir.path(), &format!("twice/{KDL_FILE}"), "extends \"../once/format.idf\"\n");
+            let expected = formatted(&write(dir.path(), "expected/format.idf", &format!("{same_as}\n")));
+            assert_ne!(formatted(&base_path), formatted(&defaults), "{base}");
+            assert_eq!(formatted(&once), expected, "{own}\nover\n{base}");
+            assert_eq!(formatted(&twice), expected, "{own}\nover\n{base}, twice");
+        }
+    }
+
+    #[test]
+    fn fields_align_again_under_a_default_preset() {
+        let dir = tempfile::tempdir().unwrap();
+        write(dir.path(), "format.idf", "fields = aligned\ncolons = around\n");
+        let own = write(dir.path(), "a/format.idf", "extends = \"../format.idf\"\ncolons = after\n");
+        let source = "struct A {\n    id: u64\n    nickname: string\n}\n";
+        assert_eq!(
+            format_checked(source, Language::Schema, &Config::load(&own).unwrap().settings()).unwrap(),
+            "struct A {\n    id:       u64\n    nickname: string\n}\n"
+        );
+        // --print-config has both, and says which is whose.
+        let described = Config::load(&own).unwrap().describe();
+        let rules: Vec<&str> = described.lines().filter(|l| l.starts_with("rules.colon = ")).collect();
+        assert_eq!(rules.len(), 2, "{described}");
+        assert!(rules[0].starts_with("rules.colon = { space_before = 1 }") && rules[0].contains("// extended from "), "{described}");
+        assert!(
+            rules[1].starts_with("rules.colon = { space_before = style }") && rules[1].ends_with("// preset colons = after"),
+            "{described}"
+        );
     }
 
     #[test]
