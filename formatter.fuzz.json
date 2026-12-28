@@ -1,20 +1,28 @@
 {
-  "commit": "4fa09474a7ca51338d9400cca4f518590761567b",
-  "date": "2026-12-28T02:13:05Z",
+  "commit": "ec55931fc6954569c31f2eb5c3c08a6aac3f903c",
+  "date": "2026-12-28T09:51:25Z",
   "proptest": null,
-  "run": "https://github.com/ComlineProject/formatter/actions/runs/52203955869",
-  "targets": {
+  "run": "https://github.com/ComlineProject/formatter/actions/runs/52267407133",
+  "sources": {
     "config": {
-      "corpus": 2938,
-      "executions": 180129,
-      "findings": 0,
-      "seconds": 619
+      "path": "fuzz/fuzz_targets/config.rs"
     },
     "format": {
-      "corpus": 1479,
-      "executions": 198836,
+      "path": "fuzz/fuzz_targets/format.rs"
+    }
+  },
+  "targets": {
+    "config": {
+      "corpus": 3132,
+      "executions": 339018,
       "findings": 0,
-      "seconds": 603
+      "seconds": 609
+    },
+    "format": {
+      "corpus": 1522,
+      "executions": 152355,
+      "findings": 0,
+      "seconds": 608
     }
   },
   "toolchain": "rustc 1.102.0-nightly (ac8310ba6 2026-11-09)"
