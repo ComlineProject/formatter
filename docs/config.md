@@ -51,7 +51,10 @@
     isn't aligned, and a field with a comment inside or a rule on its `:`
     keeps its own spacing;
   - made of rules: `annotations` (`spaced`, `tight`: `@id=3`, `R(min=1)`)
-    and `colons` (`after`, `around`: `name : u8`).
+    and `colons` (`after`, `around`: `name : u8`). The first of each is the
+    style's own spacing: it only does something over a file this one extends,
+    where it undoes the other one or a rule. `--print-config` then shows it as
+    `space_before = style`.
 - **`--explain`** (`comline_formatter::explain`): each place a rule or an
   option gave way, and why. A rule asked for spaces where the style breaks
   the line, where a group may break, inside a string, or between two

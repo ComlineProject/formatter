@@ -18,7 +18,7 @@ use std::fmt;
 use std::ops::Range;
 use std::path::{Path, PathBuf};
 
-use crate::rules::{Selector, SpaceRule, MAX_SPACES};
+use crate::rules::{Selector, SpaceRule, Spaces, MAX_SPACES};
 use crate::settings::{Braces, EmptyBlocks, Fields, Indent, Newline, Settings};
 
 /// The file names searched for, one per format.
@@ -174,8 +174,8 @@ pub struct Config {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Rule {
     pub selector: Selector,
-    pub space_before: Option<usize>,
-    pub space_after: Option<usize>,
+    pub space_before: Option<Spaces>,
+    pub space_after: Option<Spaces>,
     pub from: Layer,
     /// Which rule wins: one of a higher rank. A file's presets are over
     /// everything it extends, and its own rules over its presets. A file that
@@ -202,7 +202,15 @@ enum Set {
     Braces(Braces),
     Fields(Fields),
     /// A granular rule: its selector, then spaces before and after.
-    Rule(&'static str, Option<usize>, Option<usize>),
+    Rule(&'static str, Option<Spaces>, Option<Spaces>),
+}
+
+impl Set {
+    /// Whether it's a rule that only goes back to the style's own spacing.
+    fn is_style(&self) -> bool {
+        let style = |spaces: &Option<Spaces>| !matches!(spaces, Some(Spaces::Exactly(_)));
+        matches!(self, Set::Rule(_, before, after) if style(before) && style(after))
+    }
 }
 
 /// A preset: its name and the values it sets.
@@ -220,19 +228,22 @@ const PRESETS: &[(&str, &[Member])] = &[
     ),
     ("braces", &[("same_line", &[Set::Braces(Braces::SameLine)]), ("next_line", &[Set::Braces(Braces::NextLine)])]),
     ("fields", &[("plain", &[Set::Fields(Fields::Plain)]), ("aligned", &[Set::Fields(Fields::Aligned)])]),
-    // Presets made of rules.
+    // Presets made of rules. The one that is the style's own spacing says so for
+    // every gap the others set, or it couldn't undo them in a file it extends.
+    ("annotations", &[("spaced", &annotation_eq(Spaces::Style)), ("tight", &annotation_eq(Spaces::Exactly(0)))]),
     (
-        "annotations",
+        "colons",
         &[
-            ("spaced", &[]),
-            (
-                "tight",
-                &[Set::Rule("annotation.eq", Some(0), Some(0)), Set::Rule("annotation_arg.eq", Some(0), Some(0))],
-            ),
+            ("after", &[Set::Rule("colon", Some(Spaces::Style), None)]),
+            ("around", &[Set::Rule("colon", Some(Spaces::Exactly(1)), None)]),
         ],
     ),
-    ("colons", &[("after", &[]), ("around", &[Set::Rule("colon", Some(1), None)])]),
 ];
+
+/// `spaces` around the `=` of an annotation, and of its arguments.
+const fn annotation_eq(spaces: Spaces) -> [Set; 2] {
+    [Set::Rule("annotation.eq", Some(spaces), Some(spaces)), Set::Rule("annotation_arg.eq", Some(spaces), Some(spaces))]
+}
 
 /// The settings a file sets itself, and the range each may take.
 const SETTINGS: &[(&str, Range<i64>)] = &[
@@ -354,7 +365,8 @@ impl Config {
                 return Err(error(entry, format!("`{group}` has no preset `{name}`: it has {}", names(members))));
             };
             let from = Layer::Preset { group, member };
-            for set in *sets {
+            // With no rule below it there's nothing to go back from.
+            for set in sets.iter().filter(|set| extended > 0 || !set.is_style()) {
                 config.apply(*set, from.clone(), preset_rank);
             }
         }
@@ -558,7 +570,7 @@ fn read_rule(path: &Path, source: &str, entry: &RuleEntry, rank: usize) -> Resul
             "space_after" => &mut space_after,
             other => return Err(error(format!("a rule sets `space_before` or `space_after`, not `{other}`"))),
         };
-        if slot.replace(n).is_some() {
+        if slot.replace(Spaces::Exactly(n)).is_some() {
             return Err(error(format!("`{key}` is set twice in the rule for `{selector}`")));
         }
     }
