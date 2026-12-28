@@ -129,18 +129,6 @@ pub enum Layer {
     File,
 }
 
-impl Layer {
-    /// Its rank: a rule from a higher one wins.
-    pub fn rank(&self) -> u8 {
-        match self {
-            Layer::Edition(_) => 0,
-            Layer::Extended(_) => 1,
-            Layer::Preset { .. } => 2,
-            Layer::File => 3,
-        }
-    }
-}
-
 impl fmt::Display for Layer {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
@@ -189,6 +177,10 @@ pub struct Rule {
     pub space_before: Option<usize>,
     pub space_after: Option<usize>,
     pub from: Layer,
+    /// Which rule wins: one of a higher rank. A file's presets are over
+    /// everything it extends, and its own rules over its presets. A file that
+    /// extends it keeps that order, below its own.
+    pub rank: usize,
     /// `path:line:column`, for an error that names it.
     pub origin: String,
     /// Where it is in its file.
@@ -349,6 +341,8 @@ impl Config {
         if entries.iter().any(|e| e.key == "style_edition") {
             config.style_edition.from = Layer::File;
         }
+        let extended = config.rules.iter().map(|rule| rule.rank).max().unwrap_or(0);
+        let (preset_rank, file_rank) = (extended + 1, extended + 2);
 
         // Presets first, then the file's own settings over them.
         for entry in entries {
@@ -361,7 +355,7 @@ impl Config {
             };
             let from = Layer::Preset { group, member };
             for set in *sets {
-                config.apply(*set, from.clone());
+                config.apply(*set, from.clone(), preset_rank);
             }
         }
         for entry in entries {
@@ -372,7 +366,7 @@ impl Config {
                         return Err(error(entry, format!("`rules` is a table of rules, not {}", entry.value)));
                     };
                     for rule in rules {
-                        config.rules.push(read_rule(path, source, rule)?);
+                        config.rules.push(read_rule(path, source, rule, file_rank)?);
                     }
                 }
                 key if PRESETS.iter().any(|(group, _)| *group == key) => {}
@@ -405,8 +399,11 @@ impl Config {
                 }
             }
         }
-        for (i, rule) in config.rules.iter().enumerate() {
-            if let Some(first) = config.rules[..i].iter().find(|r| r.selector == rule.selector && r.from == rule.from) {
+        // Only this file's own: another's were checked as it was read, and their
+        // spans are places in its text, not in this one.
+        let own: Vec<&Rule> = config.rules.iter().filter(|rule| rule.from == Layer::File).collect();
+        for (i, rule) in own.iter().enumerate() {
+            if let Some(first) = own[..i].iter().find(|r| r.selector == rule.selector) {
                 let (line, _) = line_column(source, first.span.start);
                 let message = format!("the rule for `{}` is written twice; first on line {line}", rule.selector);
                 return Err(ConfigError::new(path, source, Some(rule.span.clone()), message));
@@ -454,7 +451,7 @@ impl Config {
         self
     }
 
-    fn apply(&mut self, set: Set, from: Layer) {
+    fn apply(&mut self, set: Set, from: Layer, rank: usize) {
         match set {
             Set::Indent(value) => self.indent = Sourced { value, from },
             Set::MaxBlankLines(value) => self.max_blank_lines = Sourced { value, from },
@@ -464,7 +461,7 @@ impl Config {
             Set::Rule(selector, space_before, space_after) => {
                 let selector = Selector::parse(selector).expect("a preset's selectors are the grammars'");
                 let origin = from.to_string();
-                self.rules.push(Rule { selector, space_before, space_after, from, origin, span: 0..0 });
+                self.rules.push(Rule { selector, space_before, space_after, from, rank, origin, span: 0..0 });
             }
         }
     }
@@ -490,7 +487,7 @@ impl Config {
                     selector: rule.selector.clone(),
                     before: rule.space_before,
                     after: rule.space_after,
-                    rank: rule.from.rank(),
+                    rank: rule.rank,
                     origin: rule.origin.clone(),
                 })
                 .collect(),
@@ -547,7 +544,7 @@ impl Config {
 
 /// A rule as written, checked: a selector the grammars know, and spaces in
 /// range.
-fn read_rule(path: &Path, source: &str, entry: &RuleEntry) -> Result<Rule, ConfigError> {
+fn read_rule(path: &Path, source: &str, entry: &RuleEntry, rank: usize) -> Result<Rule, ConfigError> {
     let error = |message: String| ConfigError::new(path, source, Some(entry.span.clone()), message);
     let selector = Selector::parse(&entry.selector).map_err(error)?;
     let (mut space_before, mut space_after) = (None, None);
@@ -570,7 +567,7 @@ fn read_rule(path: &Path, source: &str, entry: &RuleEntry) -> Result<Rule, Confi
     }
     let (line, column) = line_column(source, entry.span.start);
     let origin = format!("{}:{line}:{column}", path.display());
-    Ok(Rule { selector, space_before, space_after, from: Layer::File, origin, span: entry.span.clone() })
+    Ok(Rule { selector, space_before, space_after, from: Layer::File, rank, origin, span: entry.span.clone() })
 }
 
 fn names(members: &[Member]) -> String {
