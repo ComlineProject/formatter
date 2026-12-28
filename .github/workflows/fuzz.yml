@@ -58,7 +58,7 @@ jobs:
     permissions:
       contents: write
       issues: write
-    uses: ComlineProject/.github/.github/workflows/fuzz.yml@916ecf481bbe9d88275673390ffa2dc81299e67e # main, no release tag yet
+    uses: ComlineProject/.github/.github/workflows/fuzz.yml@0ce5f0145041bf12cdac7e771b7fb5e0380eda9b # main, no release tag yet
     with:
       image: ghcr.io/comlineproject/ci-fuzz@sha256:d18222e3007d318c73b1df500d997222ff6dca536b4b0e89e6ab7e55fc81326a
       targets: >-
@@ -74,3 +74,5 @@ jobs:
       report-path: reports/formatter.fuzz.json
       publish: true
       default-branch: master
+    secrets:
+      site-token: ${{ secrets.OBSERVATORY_TOKEN }}
