@@ -19,7 +19,7 @@ path = "src/lib.rs"
 # commit for the consumer on that rev to move to; one on an older rev keeps
 # the commit it has. Local iteration: uncomment the `[patch]` below onto a sibling
 # `core` checkout.
-comline-core = { git = "https://github.com/ComlineProject/core", rev = "5933b9543d6f89b66b3b9a6ebe830dc478ee537d" }
+comline-core = { git = "https://github.com/ComlineProject/core", rev = "f4b67fe108708c1d91d2ea0c41b540f38c684cd2" }
 # The raw tree-sitter tree (`rust_sitter::tree_sitter`), comments and all:
 # core's typed AST drops them.
 rust-sitter = "0.4.5"
