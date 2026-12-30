@@ -108,6 +108,19 @@ fn dictionaries_are_padded_and_unions_space_their_members() {
 }
 
 #[test]
+fn a_constants_item_is_laid_out_as_a_dictionary() {
+    assert_eq!(
+        format("const   A:Registry={  }\nconst B : Registry = {uri=\"https://r.test\"}\n"),
+        "const A: Registry = {}\nconst B: Registry = { uri = \"https://r.test\" }\n"
+    );
+    let long = "https://registry.example.com/a/path/long/enough/that/the/whole/item/does/not/fit/on/one/line";
+    assert_eq!(
+        format(&format!("const C: Registry = {{ uri = \"{long}\" }}\n")),
+        format!("const C: Registry = {{\n    uri = \"{long}\"\n}}\n")
+    );
+}
+
+#[test]
 fn an_f_string_is_text() {
     let source = "validator V for u8 {\n    validate {\n        assert(value > 1, f\"{value.name}  is  {params.min} \")\n    }\n}\n";
     assert_eq!(format(source), source);
