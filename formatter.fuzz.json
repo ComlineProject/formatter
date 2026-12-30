@@ -1,8 +1,8 @@
 {
-  "commit": "b6c9c686ef99df3392e82eb4eeb106b30316e029",
-  "date": "2026-12-29T23:45:12Z",
+  "commit": "8cd99b3412f9e72c4026fc57c6ac1e8e38d0ea58",
+  "date": "2026-12-30T13:45:32Z",
   "proptest": null,
-  "run": "https://github.com/ComlineProject/formatter/actions/runs/52637367507",
+  "run": "https://github.com/ComlineProject/formatter/actions/runs/52760272286",
   "sources": {
     "config": {
       "path": "fuzz/fuzz_targets/config.rs"
@@ -13,14 +13,14 @@
   },
   "targets": {
     "config": {
-      "corpus": 3881,
-      "executions": 73002,
-      "findings": 1,
-      "seconds": 602
+      "corpus": 2040,
+      "executions": 285828,
+      "findings": 0,
+      "seconds": 614
     },
     "format": {
-      "corpus": 1734,
-      "executions": 146239,
+      "corpus": 1098,
+      "executions": 183534,
       "findings": 0,
       "seconds": 613
     }
