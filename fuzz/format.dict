@@ -86,7 +86,7 @@
 "u64"
 "u8"
 "union"
-"@unverified"
+"@waives"
 "uri"
 "use"
 "validate"

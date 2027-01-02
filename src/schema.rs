@@ -132,7 +132,7 @@ impl Marks {
 }
 
 /// Whether an `Annotation` is on a function's argument, where it stays on
-/// the argument's line: `f(@unverified note: string)`.
+/// the argument's line: `f(@waives note: string)`.
 fn on_an_argument(annotation: rust_sitter::tree_sitter::Node<'_>) -> bool {
     let mut node = annotation;
     while let Some(parent) = node.parent() {

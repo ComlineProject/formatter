@@ -83,8 +83,8 @@ fn docstrings_and_annotations_each_take_a_line_except_on_an_argument() {
         "/// A.\n/// B.\n@deprecated = \"no\"\n@id = 3\nstruct A {\n    @validators = [V(min = 1, max = 2)]\n    b: u8\n}\n"
     );
     assert_eq!(
-        format("protocol P { function f( @unverified(bounded_size = \"x\") note : string ,b: u8 )->( ) ! E , F ; }"),
-        "protocol P {\n    function f(@unverified(bounded_size = \"x\") note: string, b: u8) -> () ! E, F;\n}\n"
+        format("protocol P { function f( @waives(bounded_size = \"x\") note : string ,b: u8 )->( ) ! E , F ; }"),
+        "protocol P {\n    function f(@waives(bounded_size = \"x\") note: string, b: u8) -> () ! E, F;\n}\n"
     );
 }
 
@@ -102,8 +102,8 @@ fn a_group_breaks_one_element_a_line_when_it_doesnt_fit() {
 #[test]
 fn dictionaries_are_padded_and_unions_space_their_members() {
     assert_eq!(
-        format("@unverified = {schema_agreement = \"x\"}\nprotocol P {\n    function f() -> union( u8   string );\n}\n"),
-        "@unverified = { schema_agreement = \"x\" }\nprotocol P {\n    function f() -> union(u8 string);\n}\n"
+        format("@waives = {schema_agreement = \"x\"}\nprotocol P {\n    function f() -> union( u8   string );\n}\n"),
+        "@waives = { schema_agreement = \"x\" }\nprotocol P {\n    function f() -> union(u8 string);\n}\n"
     );
 }
 
